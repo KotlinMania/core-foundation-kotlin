@@ -1,0 +1,1 @@
+core-foundation-kotlin,complete,3,restored rootProject.name + libs.versions.toml pins/bundle + removed template src + codeql logs
