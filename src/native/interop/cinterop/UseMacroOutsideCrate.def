@@ -1,0 +1,5 @@
+package = io.github.kotlinmania.corefoundation.usemacrooutsidecrate.cinterop
+headers = use_macro_outside_crate_wrapper.h
+headerFilter = use_macro_outside_crate_wrapper.h
+compilerOpts = -Isrc/native/interop/cinterop
+staticLibraries = use_macro_outside_crate_wrapper.a
