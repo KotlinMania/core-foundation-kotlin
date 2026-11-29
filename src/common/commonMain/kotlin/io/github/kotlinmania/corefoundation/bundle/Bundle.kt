@@ -13,6 +13,8 @@ import io.github.kotlinmania.corefoundation.base.toVoid
 import io.github.kotlinmania.corefoundation.dictionary.CFDictionary
 import io.github.kotlinmania.corefoundation.string.CFString
 import io.github.kotlinmania.corefoundation.url.Cfurl
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
+import io.github.kotlinmania.corefoundationsys.url.kCFURLPOSIXPathStyle
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull

@@ -9,6 +9,7 @@ import io.github.kotlinmania.corefoundation.ConcreteCFType
 import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.ToVoid
 import io.github.kotlinmania.corefoundation.base.toVoid
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts

@@ -1,9 +1,9 @@
 // port-lint: tests bundle.rs
 package io.github.kotlinmania.corefoundation.bundle
 
-import io.github.kotlinmania.corefoundation.kCFURLPOSIXPathStyle
 import io.github.kotlinmania.corefoundation.string.CFString
 import io.github.kotlinmania.corefoundation.url.Cfurl
+import io.github.kotlinmania.corefoundationsys.url.kCFURLPOSIXPathStyle
 
 // Core Foundation Bundle Type
 

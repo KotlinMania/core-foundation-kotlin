@@ -3,11 +3,13 @@ package io.github.kotlinmania.corefoundation.dictionary
 
 import io.github.kotlinmania.corefoundation.CFRetain
 import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
 import io.github.kotlinmania.corefoundation.base.ItemRef
 import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.ToVoid
 import io.github.kotlinmania.corefoundation.base.toVoid
+import io.github.kotlinmania.corefoundationsys.base.CFRelease
+import io.github.kotlinmania.corefoundationsys.base.CFTypeRef
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
 import io.github.kotlinmania.rustlang.core.cell.Ref
 import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts

@@ -9,6 +9,10 @@ import io.github.kotlinmania.corefoundation.ConcreteCFType
 import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.ToVoid
 import io.github.kotlinmania.corefoundation.base.toVoid
+import io.github.kotlinmania.corefoundationsys.number.CFBooleanGetTypeID
+import io.github.kotlinmania.corefoundationsys.number.CFBooleanRef
+import io.github.kotlinmania.corefoundationsys.number.kCFBooleanFalse
+import io.github.kotlinmania.corefoundationsys.number.kCFBooleanTrue
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull

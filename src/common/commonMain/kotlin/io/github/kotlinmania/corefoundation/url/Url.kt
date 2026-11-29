@@ -13,6 +13,10 @@ import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.ToVoid
 import io.github.kotlinmania.corefoundation.base.toVoid
 import io.github.kotlinmania.corefoundation.string.CFString
+import io.github.kotlinmania.corefoundationsys.base.Boolean
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
+import io.github.kotlinmania.libc.fuchsia.PATH_MAX
+import io.github.kotlinmania.libc.fuchsia.strlen
 import io.github.kotlinmania.rustlang.core.mem.AddressableArrayLocal
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
@@ -103,13 +107,6 @@ public open class Cfurl(
         public fun fromPath(path: Path, isDirectory: Boolean): Cfurl? {
             val pathBytes: Any?
             pathBytes = path.asOsStr().encodeToByteArray().map { it.toUByte() }
-            pathBytes = when (val matchVal = path.toStr()) {
-                null -> { return null }
-                else -> {
-                    val path1 = matchVal
-                    path1
-                }
-            }
             return run {
                 val urlRef = CFURLCreateFromFileSystemRepresentation(MutPtr(0L), pathBytes.asPtr(), ((pathBytes.len() as Any?) as CFIndex), (if (isDirectory) 1u else 0u).toUByte())
                 if (urlRef.isNull()) {

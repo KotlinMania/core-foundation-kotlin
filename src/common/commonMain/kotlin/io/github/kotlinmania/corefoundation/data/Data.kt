@@ -11,6 +11,8 @@ import io.github.kotlinmania.corefoundation.base.CFAllocator
 import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.ToVoid
 import io.github.kotlinmania.corefoundation.base.toVoid
+import io.github.kotlinmania.corefoundationsys.base.CFIndex
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.linearSliceView

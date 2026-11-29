@@ -3,6 +3,8 @@ package io.github.kotlinmania.corefoundation.url
 
 import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.string.CFString
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
+import io.github.kotlinmania.corefoundationsys.url.CFURLCreateWithFileSystemPathRelativeToBase
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 
 // A URL type for Core Foundation.

@@ -4,6 +4,7 @@ package io.github.kotlinmania.corefoundation.runloop
 import io.github.kotlinmania.corefoundation.Boolean
 import io.github.kotlinmania.corefoundation.CFAbsoluteTime
 import io.github.kotlinmania.corefoundation.date.CFDate
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
 import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
 import io.github.kotlinmania.rustlang.core.mem.RustMutableReference

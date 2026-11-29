@@ -11,6 +11,9 @@ import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.ToVoid
 import io.github.kotlinmania.corefoundation.base.toVoid
 import io.github.kotlinmania.corefoundation.string.CFString
+import io.github.kotlinmania.corefoundationsys.base.CFIndex
+import io.github.kotlinmania.corefoundationsys.base.CFRange
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
 import io.github.kotlinmania.rustlang.core.cell.Ref
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr

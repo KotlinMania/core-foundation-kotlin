@@ -1,8 +1,8 @@
 // port-lint: tests uuid.rs
 package io.github.kotlinmania.corefoundation.uuid
 
-import io.github.kotlinmania.corefoundation.Uuid
 import io.github.kotlinmania.rustlang.core.clone.clone
+import io.github.kotlinmania.uuid.Uuid
 
 // Core Foundation UUID objects.
 

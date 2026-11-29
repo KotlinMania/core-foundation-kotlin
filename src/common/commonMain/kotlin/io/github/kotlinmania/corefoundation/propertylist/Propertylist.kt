@@ -6,6 +6,15 @@ import io.github.kotlinmania.corefoundation.base.CFType
 import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.data.CFData
 import io.github.kotlinmania.corefoundation.error.CFError
+import io.github.kotlinmania.corefoundationsys.base.CFGetRetainCount
+import io.github.kotlinmania.corefoundationsys.base.CFGetTypeID
+import io.github.kotlinmania.corefoundationsys.base.CFIndex
+import io.github.kotlinmania.corefoundationsys.base.CFRetain
+import io.github.kotlinmania.corefoundationsys.base.CFShow
+import io.github.kotlinmania.corefoundationsys.base.CFTypeID
+import io.github.kotlinmania.corefoundationsys.base.CFTypeRef
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
+import io.github.kotlinmania.corefoundationsys.error.CFErrorRef
 import io.github.kotlinmania.rustlang.core.cell.Ref
 import io.github.kotlinmania.rustlang.core.mem.forget
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr

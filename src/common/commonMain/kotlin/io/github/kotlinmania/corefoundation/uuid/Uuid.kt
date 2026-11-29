@@ -6,13 +6,14 @@ import io.github.kotlinmania.corefoundation.CFRetain
 import io.github.kotlinmania.corefoundation.CFTypeID
 import io.github.kotlinmania.corefoundation.CFTypeRef
 import io.github.kotlinmania.corefoundation.ConcreteCFType
-import io.github.kotlinmania.corefoundation.Uuid
 import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.ToVoid
 import io.github.kotlinmania.corefoundation.base.toVoid
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
+import io.github.kotlinmania.uuid.Uuid
 
 // Core Foundation UUID objects.
 

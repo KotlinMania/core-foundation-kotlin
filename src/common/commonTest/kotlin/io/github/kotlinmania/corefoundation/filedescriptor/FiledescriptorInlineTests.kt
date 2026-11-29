@@ -3,6 +3,11 @@ package io.github.kotlinmania.corefoundation.filedescriptor
 
 import io.github.kotlinmania.corefoundation.runloop.CFRunLoop
 import io.github.kotlinmania.corefoundation.runloop.CFRunLoopSource
+import io.github.kotlinmania.corefoundationsys.base.CFOptionFlags
+import io.github.kotlinmania.corefoundationsys.runloop.kCFRunLoopDefaultMode
+import io.github.kotlinmania.libc.fuchsia.O_RDWR
+import io.github.kotlinmania.libc.fuchsia.close
+import io.github.kotlinmania.libc.fuchsia.open
 import io.github.kotlinmania.rustlang.alloc.ffi.cstr.CString
 import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
 import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout

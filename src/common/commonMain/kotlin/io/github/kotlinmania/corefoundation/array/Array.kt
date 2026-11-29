@@ -4,12 +4,15 @@ package io.github.kotlinmania.corefoundation.array
 import io.github.kotlinmania.corefoundation.CFRange
 import io.github.kotlinmania.corefoundation.CFRetain
 import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
 import io.github.kotlinmania.corefoundation.base.FromVoid
 import io.github.kotlinmania.corefoundation.base.ItemRef
 import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.ToVoid
 import io.github.kotlinmania.corefoundation.base.toVoid
+import io.github.kotlinmania.corefoundationsys.base.CFIndex
+import io.github.kotlinmania.corefoundationsys.base.CFRelease
+import io.github.kotlinmania.corefoundationsys.base.CFTypeRef
+import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
 import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.mem.forget
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
