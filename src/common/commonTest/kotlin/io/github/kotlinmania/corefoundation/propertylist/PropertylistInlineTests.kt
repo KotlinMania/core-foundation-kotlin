@@ -32,8 +32,8 @@ class PropertylistInlineTests {
                 ),
             )
 
-        val data = createData(dict1.asCftypeRef(), kCFPropertyListXMLFormatV10.toLong()).unwrap()
-        val (dict2, _) = createWithData(data, kCFPropertyListImmutable.toULong()).unwrap()
+        val data = createData(dict1.asCftypeRef(), kCFPropertyListXMLFormatV10).unwrap()
+        val (dict2, _) = createWithData(data, kCFPropertyListImmutable).unwrap()
         assertEquals(1, CFEqual(dict1.asCftypeRef(), dict2))
 
         io.github.kotlinmania.corefoundation.base
