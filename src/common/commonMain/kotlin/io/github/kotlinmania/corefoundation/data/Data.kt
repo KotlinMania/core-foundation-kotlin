@@ -23,12 +23,8 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 
-public val kCFDataSearchBackwards: ULong =
-    io.github.kotlinmania.corefoundationsys.data.kCFDataSearchBackwards
-        .toULong()
-public val kCFDataSearchAnchored: ULong =
-    io.github.kotlinmania.corefoundationsys.data.kCFDataSearchAnchored
-        .toULong()
+public const val kCFDataSearchBackwards: ULong = 1uL
+public const val kCFDataSearchAnchored: ULong = 2uL
 
 public class CFDataRef(
     public override val rawPtr: Long,

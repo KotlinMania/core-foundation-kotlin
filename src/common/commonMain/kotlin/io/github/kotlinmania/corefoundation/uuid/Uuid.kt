@@ -14,9 +14,27 @@ import io.github.kotlinmania.corefoundation.internal.CfNative
 import io.github.kotlinmania.corefoundation.string.CFString
 import io.github.kotlinmania.corefoundation.string.CFStringRef
 import io.github.kotlinmania.corefoundation.transferIntoCFType
-import io.github.kotlinmania.corefoundationsys.uuid.CFUUIDBytes
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.uuid.Uuid
+
+public data class CFUUIDBytes(
+    public val byte0: UByte,
+    public val byte1: UByte,
+    public val byte2: UByte,
+    public val byte3: UByte,
+    public val byte4: UByte,
+    public val byte5: UByte,
+    public val byte6: UByte,
+    public val byte7: UByte,
+    public val byte8: UByte,
+    public val byte9: UByte,
+    public val byte10: UByte,
+    public val byte11: UByte,
+    public val byte12: UByte,
+    public val byte13: UByte,
+    public val byte14: UByte,
+    public val byte15: UByte,
+)
 
 public class CFUUIDRef(
     public override val rawPtr: Long,

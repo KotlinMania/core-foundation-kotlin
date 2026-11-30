@@ -2,6 +2,7 @@
 
 package io.github.kotlinmania.corefoundation
 
+import io.github.kotlinmania.corefoundation.base.CFComparisonResult
 import io.github.kotlinmania.corefoundation.base.CFType
 import io.github.kotlinmania.corefoundation.base.CFTypeID
 import io.github.kotlinmania.corefoundation.base.CFTypeRef
@@ -9,7 +10,6 @@ import io.github.kotlinmania.corefoundation.base.TCFType
 import io.github.kotlinmania.corefoundation.base.TCFTypeRef
 import io.github.kotlinmania.corefoundation.base.toOrdering
 import io.github.kotlinmania.corefoundation.internal.CfNative
-import io.github.kotlinmania.corefoundationsys.base.CFComparisonResult
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr

@@ -10,7 +10,6 @@ import io.github.kotlinmania.corefoundation.implCftypeDescription
 import io.github.kotlinmania.corefoundation.internal.CfNative
 import io.github.kotlinmania.corefoundation.retainAsCFType
 import io.github.kotlinmania.corefoundation.transferIntoCFType
-import io.github.kotlinmania.corefoundationsys.base.CFComparisonResult
 import io.github.kotlinmania.corefoundationsys.base.CFRange
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
@@ -22,12 +21,18 @@ public typealias CFOptionFlags = ULong
 public typealias CFHashCode = ULong
 public typealias BooleanFlag = UByte
 
+public enum class CFComparisonResult(
+    public val rawValue: CFIndex,
+) {
+    LessThan(-1L),
+    EqualTo(0L),
+    GreaterThan(1L),
+}
+
 public typealias SysCFComparisonResult = CFComparisonResult
 public typealias SysCFRange = CFRange
 
-public val kCFNotFound: CFIndex =
-    io.github.kotlinmania.corefoundationsys.base.kCFNotFound
-        .toLong()
+public const val kCFNotFound: CFIndex = -1L
 
 public fun CFComparisonResult.toOrdering(): Ordering =
     when (this) {

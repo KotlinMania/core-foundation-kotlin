@@ -19,51 +19,21 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 public typealias CFCharacterSetPredefinedSet = CFIndex
 
-public val kCFCharacterSetControl: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetControl
-        .toLong()
-public val kCFCharacterSetWhitespace: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetWhitespace
-        .toLong()
-public val kCFCharacterSetWhitespaceAndNewline: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetWhitespaceAndNewline
-        .toLong()
-public val kCFCharacterSetDecimalDigit: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetDecimalDigit
-        .toLong()
-public val kCFCharacterSetLetter: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetLetter
-        .toLong()
-public val kCFCharacterSetLowercaseLetter: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetLowercaseLetter
-        .toLong()
-public val kCFCharacterSetUppercaseLetter: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetUppercaseLetter
-        .toLong()
-public val kCFCharacterSetNonBase: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetNonBase
-        .toLong()
-public val kCFCharacterSetDecomposable: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetDecomposable
-        .toLong()
-public val kCFCharacterSetAlphaNumeric: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetAlphaNumeric
-        .toLong()
-public val kCFCharacterSetPunctuation: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetPunctuation
-        .toLong()
-public val kCFCharacterSetCapitalizedLetter: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetCapitalizedLetter
-        .toLong()
-public val kCFCharacterSetSymbol: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetSymbol
-        .toLong()
-public val kCFCharacterSetNewline: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetNewline
-        .toLong()
-public val kCFCharacterSetIllegal: CFCharacterSetPredefinedSet =
-    io.github.kotlinmania.corefoundationsys.characterset.kCFCharacterSetIllegal
-        .toLong()
+public const val kCFCharacterSetControl: CFCharacterSetPredefinedSet = 1L
+public const val kCFCharacterSetWhitespace: CFCharacterSetPredefinedSet = 2L
+public const val kCFCharacterSetWhitespaceAndNewline: CFCharacterSetPredefinedSet = 3L
+public const val kCFCharacterSetDecimalDigit: CFCharacterSetPredefinedSet = 4L
+public const val kCFCharacterSetLetter: CFCharacterSetPredefinedSet = 5L
+public const val kCFCharacterSetLowercaseLetter: CFCharacterSetPredefinedSet = 6L
+public const val kCFCharacterSetUppercaseLetter: CFCharacterSetPredefinedSet = 7L
+public const val kCFCharacterSetNonBase: CFCharacterSetPredefinedSet = 8L
+public const val kCFCharacterSetDecomposable: CFCharacterSetPredefinedSet = 9L
+public const val kCFCharacterSetAlphaNumeric: CFCharacterSetPredefinedSet = 10L
+public const val kCFCharacterSetPunctuation: CFCharacterSetPredefinedSet = 11L
+public const val kCFCharacterSetCapitalizedLetter: CFCharacterSetPredefinedSet = 13L
+public const val kCFCharacterSetSymbol: CFCharacterSetPredefinedSet = 14L
+public const val kCFCharacterSetNewline: CFCharacterSetPredefinedSet = 15L
+public const val kCFCharacterSetIllegal: CFCharacterSetPredefinedSet = 12L
 
 public class CFCharacterSetRef(
     public override val rawPtr: Long,

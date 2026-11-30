@@ -4,6 +4,7 @@ package io.github.kotlinmania.corefoundation.string
 import io.github.kotlinmania.corefoundation.CFTypeRegistry
 import io.github.kotlinmania.corefoundation.ConcreteCFType
 import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFComparisonResult
 import io.github.kotlinmania.corefoundation.base.CFIndex
 import io.github.kotlinmania.corefoundation.base.CFOptionFlags
 import io.github.kotlinmania.corefoundation.base.CFType
@@ -15,7 +16,6 @@ import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListClass
 import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListSubClass
 import io.github.kotlinmania.corefoundation.propertylist.transferIntoCFPropertyList
 import io.github.kotlinmania.corefoundation.transferIntoCFType
-import io.github.kotlinmania.corefoundationsys.base.CFComparisonResult
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 public typealias CFStringEncoding = UInt

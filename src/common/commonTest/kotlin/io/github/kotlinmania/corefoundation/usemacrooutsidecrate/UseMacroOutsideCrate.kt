@@ -4,6 +4,7 @@ package io.github.kotlinmania.corefoundation.usemacrooutsidecrate
 import io.github.kotlinmania.corefoundation.ConcreteCFType
 import io.github.kotlinmania.corefoundation.ConcreteCFTypeClass
 import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFComparisonResult
 import io.github.kotlinmania.corefoundation.base.CFType
 import io.github.kotlinmania.corefoundation.base.CFTypeID
 import io.github.kotlinmania.corefoundation.base.CFTypeRef
@@ -15,7 +16,6 @@ import io.github.kotlinmania.corefoundation.implCfcomparison
 import io.github.kotlinmania.corefoundation.implCftypeDescription
 import io.github.kotlinmania.corefoundation.implTcftype
 import io.github.kotlinmania.corefoundation.string.CFString
-import io.github.kotlinmania.corefoundationsys.base.CFComparisonResult
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr

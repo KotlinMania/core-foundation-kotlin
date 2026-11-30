@@ -26,6 +26,14 @@ import kotlin.reflect.KClass
 public typealias CFPropertyListFormat = CFIndex
 public typealias CFPropertyListMutabilityOptions = CFOptionFlags
 
+public const val kCFPropertyListImmutable: CFPropertyListMutabilityOptions = 0uL
+public const val kCFPropertyListMutableContainers: CFPropertyListMutabilityOptions = 1uL
+public const val kCFPropertyListMutableContainersAndLeaves: CFPropertyListMutabilityOptions = 2uL
+
+public const val kCFPropertyListOpenStepFormat: CFPropertyListFormat = 1L
+public const val kCFPropertyListXMLFormatV10: CFPropertyListFormat = 100L
+public const val kCFPropertyListBinaryFormatV10: CFPropertyListFormat = 200L
+
 public class CFPropertyListRef(
     public override val rawPtr: Long,
 ) : TCFTypeRef {

@@ -19,15 +19,9 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 public typealias CFURLPathStyle = CFIndex
 
-public val kCFURLPOSIXPathStyle: CFURLPathStyle =
-    io.github.kotlinmania.corefoundationsys.url.kCFURLPOSIXPathStyle
-        .toLong()
-public val kCFURLHFSPathStyle: CFURLPathStyle =
-    io.github.kotlinmania.corefoundationsys.url.kCFURLHFSPathStyle
-        .toLong()
-public val kCFURLWindowsPathStyle: CFURLPathStyle =
-    io.github.kotlinmania.corefoundationsys.url.kCFURLWindowsPathStyle
-        .toLong()
+public const val kCFURLPOSIXPathStyle: CFURLPathStyle = 0L
+public const val kCFURLHFSPathStyle: CFURLPathStyle = 1L
+public const val kCFURLWindowsPathStyle: CFURLPathStyle = 2L
 
 public class CFURLRef(
     public override val rawPtr: Long,

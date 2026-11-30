@@ -197,10 +197,10 @@ import io.github.kotlinmania.corefoundation.cinterop.kCFTypeDictionaryValueCallB
 import io.github.kotlinmania.corefoundation.cinterop.kCFTypeSetCallBacks
 import io.github.kotlinmania.corefoundation.cinterop.pthread_create
 import io.github.kotlinmania.corefoundation.cinterop.pthread_join
-import io.github.kotlinmania.corefoundationsys.number.kCFNumberFloat32Type
-import io.github.kotlinmania.corefoundationsys.number.kCFNumberFloat64Type
-import io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt32Type
-import io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt64Type
+import io.github.kotlinmania.corefoundation.number.kCFNumberFloat32Type
+import io.github.kotlinmania.corefoundation.number.kCFNumberFloat64Type
+import io.github.kotlinmania.corefoundation.number.kCFNumberSInt32Type
+import io.github.kotlinmania.corefoundation.number.kCFNumberSInt64Type
 import io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUTF8
 import kotlinx.cinterop.COpaque
 import kotlinx.cinterop.COpaquePointer
@@ -555,55 +555,55 @@ internal actual object CfNative {
         memScoped {
             val slot = alloc<IntVar>()
             slot.value = value
-            CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type.toLong(), slot.ptr).toLong()
+            CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, slot.ptr).toLong()
         }
 
     actual fun cfNumberCreateI64(value: Long): Long =
         memScoped {
             val slot = alloc<LongVar>()
             slot.value = value
-            CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type.toLong(), slot.ptr).toLong()
+            CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, slot.ptr).toLong()
         }
 
     actual fun cfNumberCreateF32(value: Float): Long =
         memScoped {
             val slot = alloc<FloatVar>()
             slot.value = value
-            CFNumberCreate(kCFAllocatorDefault, kCFNumberFloat32Type.toLong(), slot.ptr).toLong()
+            CFNumberCreate(kCFAllocatorDefault, kCFNumberFloat32Type, slot.ptr).toLong()
         }
 
     actual fun cfNumberCreateF64(value: Double): Long =
         memScoped {
             val slot = alloc<DoubleVar>()
             slot.value = value
-            CFNumberCreate(kCFAllocatorDefault, kCFNumberFloat64Type.toLong(), slot.ptr).toLong()
+            CFNumberCreate(kCFAllocatorDefault, kCFNumberFloat64Type, slot.ptr).toLong()
         }
 
     actual fun cfNumberGetI32(rawPtr: Long): Int? =
         memScoped {
             val slot = alloc<IntVar>()
-            val ok = CFNumberGetValue(rawPtr.toCPointer(), kCFNumberSInt32Type.toLong(), slot.ptr)
+            val ok = CFNumberGetValue(rawPtr.toCPointer(), kCFNumberSInt32Type, slot.ptr)
             if (ok != 0u.toUByte()) slot.value else null
         }
 
     actual fun cfNumberGetI64(rawPtr: Long): Long? =
         memScoped {
             val slot = alloc<LongVar>()
-            val ok = CFNumberGetValue(rawPtr.toCPointer(), kCFNumberSInt64Type.toLong(), slot.ptr)
+            val ok = CFNumberGetValue(rawPtr.toCPointer(), kCFNumberSInt64Type, slot.ptr)
             if (ok != 0u.toUByte()) slot.value else null
         }
 
     actual fun cfNumberGetF32(rawPtr: Long): Float? =
         memScoped {
             val slot = alloc<FloatVar>()
-            val ok = CFNumberGetValue(rawPtr.toCPointer(), kCFNumberFloat32Type.toLong(), slot.ptr)
+            val ok = CFNumberGetValue(rawPtr.toCPointer(), kCFNumberFloat32Type, slot.ptr)
             if (ok != 0u.toUByte()) slot.value else null
         }
 
     actual fun cfNumberGetF64(rawPtr: Long): Double? =
         memScoped {
             val slot = alloc<DoubleVar>()
-            val ok = CFNumberGetValue(rawPtr.toCPointer(), kCFNumberFloat64Type.toLong(), slot.ptr)
+            val ok = CFNumberGetValue(rawPtr.toCPointer(), kCFNumberFloat64Type, slot.ptr)
             if (ok != 0u.toUByte()) slot.value else null
         }
 

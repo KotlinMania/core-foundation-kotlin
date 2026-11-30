@@ -23,57 +23,23 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 
 public typealias CFNumberType = CFIndex
 
-public val kCFNumberSInt8Type: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt8Type
-        .toLong()
-public val kCFNumberSInt16Type: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt16Type
-        .toLong()
-public val kCFNumberSInt32Type: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt32Type
-        .toLong()
-public val kCFNumberSInt64Type: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt64Type
-        .toLong()
-public val kCFNumberFloat32Type: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberFloat32Type
-        .toLong()
-public val kCFNumberFloat64Type: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberFloat64Type
-        .toLong()
-public val kCFNumberCharType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberCharType
-        .toLong()
-public val kCFNumberShortType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberShortType
-        .toLong()
-public val kCFNumberIntType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberIntType
-        .toLong()
-public val kCFNumberLongType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberLongType
-        .toLong()
-public val kCFNumberLongLongType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberLongLongType
-        .toLong()
-public val kCFNumberFloatType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberFloatType
-        .toLong()
-public val kCFNumberDoubleType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberDoubleType
-        .toLong()
-public val kCFNumberCFIndexType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberCFIndexType
-        .toLong()
-public val kCFNumberNSIntegerType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberNSIntegerType
-        .toLong()
-public val kCFNumberCGFloatType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberCGFloatType
-        .toLong()
-public val kCFNumberMaxType: CFNumberType =
-    io.github.kotlinmania.corefoundationsys.number.kCFNumberMaxType
-        .toLong()
+public const val kCFNumberSInt8Type: CFNumberType = 1L
+public const val kCFNumberSInt16Type: CFNumberType = 2L
+public const val kCFNumberSInt32Type: CFNumberType = 3L
+public const val kCFNumberSInt64Type: CFNumberType = 4L
+public const val kCFNumberFloat32Type: CFNumberType = 5L
+public const val kCFNumberFloat64Type: CFNumberType = 6L
+public const val kCFNumberCharType: CFNumberType = 7L
+public const val kCFNumberShortType: CFNumberType = 8L
+public const val kCFNumberIntType: CFNumberType = 9L
+public const val kCFNumberLongType: CFNumberType = 10L
+public const val kCFNumberLongLongType: CFNumberType = 11L
+public const val kCFNumberFloatType: CFNumberType = 12L
+public const val kCFNumberDoubleType: CFNumberType = 13L
+public const val kCFNumberCFIndexType: CFNumberType = 14L
+public const val kCFNumberNSIntegerType: CFNumberType = 15L
+public const val kCFNumberCGFloatType: CFNumberType = 16L
+public const val kCFNumberMaxType: CFNumberType = 16L
 
 public class CFNumberRef(
     public override val rawPtr: Long,

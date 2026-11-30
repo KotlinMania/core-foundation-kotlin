@@ -8,12 +8,10 @@ import io.github.kotlinmania.corefoundation.dictionary.CFDictionary
 import io.github.kotlinmania.corefoundation.dictionary.CFDictionaryEntry
 import io.github.kotlinmania.corefoundation.number.CFNumber
 import io.github.kotlinmania.corefoundation.string.CFString
-import io.github.kotlinmania.corefoundationsys.propertylist.kCFPropertyListImmutable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import io.github.kotlinmania.corefoundationsys.propertylist.kCFPropertyListXMLFormat_v1_0 as kCFPropertyListXMLFormatV10
 
 class PropertylistInlineTests {
     @Test

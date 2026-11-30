@@ -22,12 +22,8 @@ import io.github.kotlinmania.rustlang.core.ptr.MutPtr
 public typealias RawFd = Int
 public typealias CFFileDescriptorNativeDescriptor = Int
 
-public val kCFFileDescriptorReadCallBack: CFOptionFlags =
-    io.github.kotlinmania.corefoundationsys.filedescriptor.kCFFileDescriptorReadCallBack
-        .toULong()
-public val kCFFileDescriptorWriteCallBack: CFOptionFlags =
-    io.github.kotlinmania.corefoundationsys.filedescriptor.kCFFileDescriptorWriteCallBack
-        .toULong()
+public const val kCFFileDescriptorReadCallBack: CFOptionFlags = 1uL
+public const val kCFFileDescriptorWriteCallBack: CFOptionFlags = 2uL
 
 public class CFFileDescriptorRef(
     public override val rawPtr: Long,

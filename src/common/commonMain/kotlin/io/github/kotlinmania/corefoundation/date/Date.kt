@@ -23,10 +23,8 @@ import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 public typealias CFAbsoluteTime = Double
 public typealias CFTimeInterval = Double
 
-public const val kCFAbsoluteTimeIntervalSince1970: CFTimeInterval =
-    io.github.kotlinmania.corefoundationsys.date.kCFAbsoluteTimeIntervalSince1970
-public const val kCFAbsoluteTimeIntervalSince1904: CFTimeInterval =
-    io.github.kotlinmania.corefoundationsys.date.kCFAbsoluteTimeIntervalSince1904
+public const val kCFAbsoluteTimeIntervalSince1970: CFTimeInterval = 978307200.0
+public const val kCFAbsoluteTimeIntervalSince1904: CFTimeInterval = 3061152000.0
 
 public class CFDateRef(
     public override val rawPtr: Long,
