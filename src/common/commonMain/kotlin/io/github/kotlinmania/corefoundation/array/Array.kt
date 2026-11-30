@@ -223,7 +223,15 @@ public class CFArray<T> internal constructor(
         }
 
         public fun fromCopyableU32(elems: List<UInt>): CFArray<UInt> {
-            val rawValues = LongArray(elems.size) { i -> elems[i].toLong() }
+            val rawList: List<Any?> = elems
+            val rawValues =
+                LongArray(rawList.size) { i ->
+                    when (val rawElem = rawList[i]) {
+                        is UInt -> rawElem.toLong()
+                        is Number -> rawElem.toLong() and 0xFFFF_FFFFL
+                        else -> error("Expected UInt or NSNumber element in fromCopyableU32")
+                    }
+                }
             val raw = CfNative.cfArrayCreateRawValues(rawValues)
             return CFArray(CFArrayRef(raw), owned = true, itemConverter = { ptr -> ptr.rawAddress.toUInt() })
         }
