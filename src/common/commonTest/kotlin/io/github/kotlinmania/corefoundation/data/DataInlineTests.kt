@@ -1,38 +1,44 @@
-// port-lint: tests data.rs
+// port-lint: tests src/data.rs
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
 package io.github.kotlinmania.corefoundation.data
 
-import io.github.kotlinmania.rustlang.core.clone.clone
-import io.github.kotlinmania.rustlang.core.sync.atomic.AtomicBool
-import io.github.kotlinmania.rustlang.core.sync.atomic.Ordering.SeqCst
-import io.github.kotlinmania.rustlang.core.sync.atomic.load
-import io.github.kotlinmania.rustlang.core.sync.atomic.store
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-// Core Foundation byte buffers.
+class DataInlineTests {
+    private class VecWrapper(
+        private val inner: ByteArray,
+        private val dropped: AtomicBoolean,
+    ) : CFByteBuffer {
+        override fun asBytes(): ByteArray = inner
 
-public class DataInlineTests {
-    @kotlin.test.Test
-    public fun testDataProvider() {
-        open class VecWrapper(
-            public var inner: List<UByte>,
-            public var dropped: AtomicBool,
-        ) : AsRef<List<UByte>> {
-            public open fun drop() {
-                this.dropped.store(true, SeqCst)
-            }
-
-            public open fun asRef(): List<UByte> = this.inner
+        override fun onDrop() {
+            dropped.store(true)
         }
-        val l = mutableListOf(5)
-        CFData.fromArc(l)
-        val l1 = mutableListOf(5)
-        CFData.fromArc(l1.intoBoxedSlice())
-        val dropped = AtomicBool.default()
-        val l2 = VecWrapper(inner = mutableListOf(5u.toUByte()), dropped = dropped.clone())
-        val m = l2.clone()
-        val dp = CFData.fromArc(l2)
-        (m).let { }
-        check(!dropped.load(SeqCst))
-        (dp).let { }
-        check(dropped.load(SeqCst))
+    }
+
+    @Test
+    fun testDataProvider() {
+        val d1 = CFData.fromArc(CFArc.fromBytes(byteArrayOf(5)))
+        assertEquals(1L, d1.len())
+        assertContentEquals(byteArrayOf(5), d1.bytes())
+        d1.drop()
+
+        val dropped = AtomicBoolean(false)
+        val l = CFArc.new(VecWrapper(byteArrayOf(5), dropped))
+        val m = l.clone()
+        val dp = CFData.fromArc(l)
+        assertContentEquals(byteArrayOf(5), dp.bytes())
+
+        m.drop()
+        assertFalse(dropped.load())
+
+        dp.drop()
+        assertTrue(dropped.load())
     }
 }

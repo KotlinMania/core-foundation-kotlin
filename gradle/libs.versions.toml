@@ -42,10 +42,10 @@ rust-lang-kotlin = { module = "io.github.kotlinmania:rust-lang-kotlin", version.
 corefoundation-commonMainApi = [
   "core-foundation-sys",
   "uuid",
+  "rust-lang-kotlin",
 ]
 corefoundation-commonMain = [
   "libc",
-  "rust-lang-kotlin",
 ]
 rust-lang-commonMain = [
   "rust-lang-kotlin",

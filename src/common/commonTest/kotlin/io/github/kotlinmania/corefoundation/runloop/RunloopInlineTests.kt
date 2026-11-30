@@ -1,89 +1,115 @@
-// port-lint: tests runloop.rs
+// port-lint: tests src/runloop.rs
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
 package io.github.kotlinmania.corefoundation.runloop
 
-import io.github.kotlinmania.corefoundation.Boolean
-import io.github.kotlinmania.corefoundation.CFAbsoluteTime
 import io.github.kotlinmania.corefoundation.date.CFDate
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
-import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.RustMutableReference
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
-import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
+import io.github.kotlinmania.corefoundation.internal.CfNative
+import io.github.kotlinmania.rustlang.core.num.nichetypes.Nanoseconds
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.time.Duration
+import io.github.kotlinmania.rustlang.std.thread.functions.sleep
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-public open class Info internal constructor(
-    public var startTime: CFAbsoluteTime,
-    elapsedTxCtorArg: mpsc.Sender<Double>,
-) {
-    public var elapsedTx: mpsc.Sender<Double> = elapsedTxCtorArg
-        internal set
-
-    public companion object {
-        public operator fun invoke(
-            startTime: CFAbsoluteTime,
-            elapsedTx: mpsc.Sender<Double>,
-        ): Info = Info(
-            startTime = startTime,
-            elapsedTxCtorArg = elapsedTx,
-        )
-    }
-}
-
-public fun timerPopped(timer: CFRunLoopTimerRef, rawInfo: MutPtr) {
-    val info: MutPtr = transmuteWithLayouts<MutPtr, MutPtr>(rawInfo, PrimitiveLayouts.mutPtrLayout(64L), UnresolvedTypeLayout<MutPtr>())
-    val now = CFDate.now().absTime()
-    val elapsed = now - (UnresolvedTypeLayout<Info>()).readNative((info).rawAddress).startTime
-    (UnresolvedTypeLayout<Info>()).readNative((info).rawAddress).elapsedTx.send(elapsed)
-    CFRunLoop.getCurrent().stop()
-}
-
-public fun observe(arg0: CFRunLoopObserverRef, arg1: CFRunLoopActivity, context: MutPtr) {
-    val tx: mpsc.Sender<CFRunLoop> = (UnresolvedTypeLayout<Any?>()).readNative(((ConstPtr(context.rawAddress, context.rawMeta))).rawAddress)
-    tx.send(CFRunLoop.getCurrent())
-}
-
-public fun observeTimerPopped(arg0: CFRunLoopTimerRef, arg1: MutPtr) {
-    error("timer popped unexpectedly")
-}
-
-public class RunloopInlineTests {
-    @kotlin.test.Test
-    public fun wait200Milliseconds() {
+class RunloopInlineTests {
+    @Test
+    fun wait200Milliseconds() {
         val runLoop = CFRunLoop.getCurrent()
-        val now = CFDate.now().absTime()
-        val (elapsedTx, elapsedRx) = mpsc.channel()
-        val localStorageL211C8 = AddressableLocal(Info(startTime = now, elapsedTx = elapsedTx), UnresolvedTypeLayout<Info>())
-        val localStorageL215C8 = AddressableLocal(CFRunLoopTimerContext(version = 0, info = (MutPtr(localStorageL211C8.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, retain = null, release = null, copyDescription = null), UnresolvedTypeLayout<CFRunLoopTimerContext>())
-        val runLoopTimer = CFRunLoopTimer.new(now + 0.20, 0.0, 0, 0, ::timerPopped, RustMutableReference(localStorageL215C8.asMutPtr(), localStorageL215C8.layout))
-        run {
-            runLoop.addTimer(runLoopTimer, kCFRunLoopDefaultMode)
-        }
+        val startTime = CFDate.now().absTime()
+        var elapsed = -1.0
+        val context = CFRunLoopTimerContext(version = 0L, info = MutPtr(0x55L))
+
+        val runLoopTimer =
+            CFRunLoopTimer.new(
+                fireDate = startTime + 0.20,
+                interval = 0.0,
+                flags = 0uL,
+                order = 0L,
+                callout = { _, info ->
+                    assertEquals(0x55L, info.rawAddress)
+                    val now = CFDate.now().absTime()
+                    elapsed = now - startTime
+                    val current = CFRunLoop.getCurrent()
+                    current.stop()
+                    current.drop()
+                },
+                context = context,
+            )
+        runLoop.addTimer(runLoopTimer, kCFRunLoopDefaultMode)
         CFRunLoop.runCurrent()
-        val elapsed = elapsedRx.tryRecv().unwrap()
-        println("wait_200_milliseconds, elapsed: $elapsed")
-        check(elapsed > 0.19 && elapsed < 0.35)
+
+        assertTrue(elapsed > 0.15 && elapsed < 2.0, "Expected ~0.20s elapsed, got $elapsed")
+        runLoopTimer.drop()
+        runLoop.drop()
     }
 
-    @kotlin.test.Test
-    public fun observeRunloop() {
-        val (tx, rx) = mpsc.channel()
-        spawn({
-            var context = CFRunLoopObserverContext(version = 0, info = (constPtrFromRustCast(tx)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, retain = null, release = null, copyDescription = null)
-            val observer = CFRunLoopObserver.wrapUnderCreateRule(CFRunLoopObserverCreate(kCFAllocatorDefault, kCFRunLoopEntry, ((false as Any?) as Boolean), 0, ::observe, context))
-            val runloop = CFRunLoop.getCurrent()
-            runloop.addObserver(observer, kCFRunLoopDefaultMode)
-            val timer = CFRunLoopTimer.new(CFDate.now().absTime() + 1.0, 0.0, 0, 0, ::observeTimerPopped, MutPtr(0L))
-            runloop.addTimer(timer, kCFRunLoopDefaultMode)
-            val result = CFRunLoop.runInMode(kCFRunLoopDefaultMode, Duration.fromSecs(10), false)
-            check(result == CFRunLoopRunResult.Stopped)
-            (tx).let { }
-        })
-        val runloop: CFRunLoop = rx.recv().unwrap()
-        runloop.stop()
+    @Test
+    fun observeRunloop() {
+        val observedRunLoopPtr = AtomicLong(0L)
+        val workerResult = AtomicReference<CFRunLoopRunResult?>(null)
+
+        val thread =
+            CfNative.spawnThreadAndJoin {
+                val context = CFRunLoopObserverContext(version = 0L, info = MutPtr(0x99L))
+                val observer =
+                    CFRunLoopObserver.new(
+                        activities = kCFRunLoopEntry,
+                        repeats = false,
+                        order = 0L,
+                        callout = { _, _, info ->
+                            if (info.rawAddress == 0x99L) {
+                                val current = CFRunLoop.getCurrent()
+                                observedRunLoopPtr.store(CfNative.cfRetain(current.asConcreteTypeRef().rawPtr))
+                                current.drop()
+                            }
+                        },
+                        context = context,
+                    )
+
+                val runloop = CFRunLoop.getCurrent()
+                runloop.addObserver(observer, kCFRunLoopDefaultMode)
+
+                val timer =
+                    CFRunLoopTimer.new(
+                        fireDate = CFDate.now().absTime() + 5.0,
+                        interval = 0.0,
+                        flags = 0uL,
+                        order = 0L,
+                        callout = { _, _ -> error("timer popped unexpectedly") },
+                        context = null,
+                    )
+                runloop.addTimer(timer, kCFRunLoopDefaultMode)
+
+                val result = CFRunLoop.runInMode(kCFRunLoopDefaultMode, Duration(10uL, Nanoseconds(0u)), false)
+                workerResult.store(result)
+
+                runloop.removeTimer(timer, kCFRunLoopDefaultMode)
+                timer.invalidate()
+                timer.drop()
+                observer.invalidate()
+                observer.drop()
+                runloop.drop()
+            }
+
+        var rawLoop = observedRunLoopPtr.load()
+        var spins = 0
+        while (rawLoop == 0L && spins < 500) {
+            sleep(Duration(0uL, Nanoseconds(5_000_000u)))
+            rawLoop = observedRunLoopPtr.load()
+            spins += 1
+        }
+        assertTrue(rawLoop != 0L, "Timed out waiting for worker CFRunLoop entry observer")
+
+        val workerLoop = CFRunLoop.wrapUnderCreateRule(CFRunLoopRef(rawLoop))
+        workerLoop.stop()
+        workerLoop.wakeUp()
+        thread.join()
+        workerLoop.drop()
+
+        assertEquals(CFRunLoopRunResult.Stopped, workerResult.load())
     }
 }

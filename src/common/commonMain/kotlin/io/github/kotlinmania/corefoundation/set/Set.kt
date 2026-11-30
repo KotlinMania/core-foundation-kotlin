@@ -1,91 +1,122 @@
-// port-lint: source set.rs
+// port-lint: source src/set.rs
 package io.github.kotlinmania.corefoundation.set
 
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTypeID
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
+import io.github.kotlinmania.corefoundation.TCFTypeClass
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.CFTypeID
+import io.github.kotlinmania.corefoundation.base.CFTypeRef
 import io.github.kotlinmania.corefoundation.base.TCFType
+import io.github.kotlinmania.corefoundation.base.TCFTypeRef
 import io.github.kotlinmania.corefoundation.base.ToVoid
-import io.github.kotlinmania.corefoundation.base.toVoid
-import io.github.kotlinmania.corefoundationsys.base.CFRelease
-import io.github.kotlinmania.corefoundationsys.base.CFTypeRef
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
+import io.github.kotlinmania.corefoundation.implCftypeDescription
+import io.github.kotlinmania.corefoundation.internal.CfNative
+import io.github.kotlinmania.corefoundation.transferIntoCFType
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
-// An immutable bag of elements.
+public class CFSetRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
 
-public typealias Ref = CFSetRef
+    override fun hashCode(): Int = rawPtr.hashCode()
 
-/**
- * An immutable bag of elements.
- */
-public open class CFSet<T>(
-    public var field0: CFSetRef,
-    public var field1: Unit,
-) : TCFType<CFSet<T>, CFSetRef>, ToVoid<CFSet<T>>, AutoCloseable {
-    override fun close() {
-        this.drop()
-    }
-
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    public override fun asConcreteTypeRef(): CFSetRef = this.field0
-
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
-
-    public open fun clone(): CFSet<T> = CFSet.wrapUnderGetRule(this.field0)
-
-    public open fun eq(other: CFSet<T>): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFSetT(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    /**
-     * Get the number of elements in the `CFSet`.
-     */
-    public open fun len(): Int = CFSetGetCount(this.field0).toInt()
-
-    /**
-     * Returns `true` if the set contains no elements.
-     */
-    public open fun isEmpty(): Boolean = this.len() == 0
+    override fun toString(): String = "CFSetRef(0x${rawPtr.toULong().toString(16)})"
 
     public companion object {
-        public fun <T> wrapUnderGetRule(reference: CFSetRef): CFSet<T> {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFSetRef)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
+        public val NULL: CFSetRef = CFSetRef(0L)
 
-        public fun <T> wrapUnderCreateRule(reference: CFSetRef): CFSet<T> {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFSet(reference, Unit)
-        }
-
-        public fun <T> typeId(): CFTypeID = CFSetGetTypeID()
+        public fun fromVoidPtr(ptr: ConstPtr): CFSetRef = CFSetRef(ptr.rawAddress)
     }
 }
 
-public fun <T> CFSetRef.toVoid(): ConstPtr = this.asVoidPtr()
+public fun CFSetGetTypeID(): CFTypeID = CfNative.cfSetGetTypeID()
 
-public fun CFSet<ConstPtr>.fmt(f: StringBuilder) {
-    this.asCftype().fmt(f)
-}
+public typealias UntypedCFSet = CFSet<ConstPtr>
 
 /**
- * Creates a new set from a list of `CFType` instances.
+ * An immutable Core Foundation set of elements.
  */
-public fun <Ref, T> CFSet.Companion.fromSlice(elems: List<T>): CFSet<T> where T : TCFType<T, Ref> =
-    run {
-        val elems1: List<CFTypeRef> = elems.map({ elem -> elem.asCftypeRef() }).toMutableList()
-        val setRef = CFSetCreate(kCFAllocatorDefault, elems1.asPtr(), elems1.size.toCfindex(), kCFTypeSetCallBacks)
-        TCFType.wrapUnderCreateRule(setRef)
+public class CFSet<T> internal constructor(
+    private val ref: CFSetRef,
+    owned: Boolean = true,
+) : TCFType<CFSetRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFSetRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
     }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFSetRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public fun clone(): CFSet<T> {
+        val retained = CfNative.cfRetain(ref.rawPtr)
+        return CFSet(CFSetRef(retained), owned = true)
+    }
+
+    public fun len(): Int = CfNative.cfSetGetCount(ref.rawPtr).toInt()
+
+    public fun isEmpty(): Boolean = len() == 0
+
+    public fun contains(element: ToVoid<*>): Boolean =
+        CfNative.cfSetContainsValue(ref.rawPtr, element.toVoid().rawAddress)
+
+    public fun getAllValues(): List<ConstPtr> {
+        val raw = CfNative.cfSetGetValues(ref.rawPtr)
+        return List(raw.size) { i -> ConstPtr(raw[i]) }
+    }
+
+    public fun eq(other: CFSet<*>): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFSet<*> && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : TCFTypeClass<CFSet<ConstPtr>, CFSetRef> {
+        init {
+            CFTypeRegistry.registerTCFTypeClass(
+                CFSet::class,
+                this,
+            ) { ptr -> CFSet<ConstPtr>(CFSetRef(ptr.rawAddress), owned = false) }
+        }
+
+        public override fun typeId(): CFTypeID = CfNative.cfSetGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFSetRef = CFSetRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFSetRef): CFSet<ConstPtr> {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFSet(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFSetRef): CFSet<ConstPtr> {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFSet(CFSetRef(retained), owned = true)
+        }
+
+        public fun <T : TCFType<*>> fromSlice(elems: List<T>): CFSet<T> {
+            val rawPtrs = LongArray(elems.size) { i -> elems[i].asCftypeRef().rawPtr }
+            val raw = CfNative.cfSetCreateCFTypes(rawPtrs)
+            check(raw != 0L) { "Failed to create CFSet" }
+            return CFSet(CFSetRef(raw), owned = true)
+        }
+
+        public fun fromCFTypeList(elems: List<CFType>): CFSet<CFType> = fromSlice(elems)
+    }
+}

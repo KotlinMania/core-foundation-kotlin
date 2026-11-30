@@ -1,20 +1,158 @@
-// port-lint: source base.rs
+// port-lint: source src/base.rs
 package io.github.kotlinmania.corefoundation.base
 
-import io.github.kotlinmania.corefoundation.CFRelease
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
 import io.github.kotlinmania.corefoundation.ConcreteCFType
-import io.github.kotlinmania.corefoundation.string.CFString
-import io.github.kotlinmania.rustlang.core.cell.Ref
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.forget
+import io.github.kotlinmania.corefoundation.ConcreteCFTypeClass
+import io.github.kotlinmania.corefoundation.TCFTypeClass
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.implCftypeDescription
+import io.github.kotlinmania.corefoundation.internal.CfNative
+import io.github.kotlinmania.corefoundation.retainAsCFType
+import io.github.kotlinmania.corefoundation.transferIntoCFType
+import io.github.kotlinmania.corefoundationsys.base.CFComparisonResult
+import io.github.kotlinmania.corefoundationsys.base.CFRange
+import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.isNull
-import io.github.kotlinmania.rustlang.core.result.Result
+
+public typealias CFIndex = Long
+public typealias CFTypeID = ULong
+public typealias CFOptionFlags = ULong
+public typealias CFHashCode = ULong
+public typealias BooleanFlag = UByte
+
+public typealias SysCFComparisonResult = CFComparisonResult
+public typealias SysCFRange = CFRange
+
+public val kCFNotFound: CFIndex =
+    io.github.kotlinmania.corefoundationsys.base.kCFNotFound
+        .toLong()
+
+public fun CFComparisonResult.toOrdering(): Ordering =
+    when (this) {
+        CFComparisonResult.LessThan -> Ordering.Less
+        CFComparisonResult.EqualTo -> Ordering.Equal
+        CFComparisonResult.GreaterThan -> Ordering.Greater
+    }
+
+internal fun cfComparisonFromRaw(raw: Long): Ordering =
+    when {
+        raw < 0L -> Ordering.Less
+        raw > 0L -> Ordering.Greater
+        else -> Ordering.Equal
+    }
+
+/**
+ * Common interface implemented by all typed Core Foundation raw pointer handles (`CFTypeRef`,
+ * `CFStringRef`, `CFArrayRef`, etc.).
+ */
+public interface TCFTypeRef {
+    public val rawPtr: Long
+
+    public fun asVoidPtr(): ConstPtr = ConstPtr(rawPtr)
+
+    public fun isNull(): Boolean = rawPtr == 0L
+}
+
+public class CFTypeRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
+
+    override fun hashCode(): Int = rawPtr.hashCode()
+
+    override fun toString(): String = "CFTypeRef(0x${rawPtr.toULong().toString(16)})"
+
+    public companion object {
+        public val NULL: CFTypeRef = CFTypeRef(0L)
+
+        public fun fromVoidPtr(ptr: ConstPtr): CFTypeRef = CFTypeRef(ptr.rawAddress)
+    }
+}
+
+public class CFAllocatorRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
+
+    override fun hashCode(): Int = rawPtr.hashCode()
+
+    override fun toString(): String = "CFAllocatorRef(0x${rawPtr.toULong().toString(16)})"
+
+    public companion object {
+        public val NULL: CFAllocatorRef = CFAllocatorRef(0L)
+
+        public fun fromVoidPtr(ptr: ConstPtr): CFAllocatorRef = CFAllocatorRef(ptr.rawAddress)
+    }
+}
+
+public class CFNullRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
+
+    override fun hashCode(): Int = rawPtr.hashCode()
+
+    override fun toString(): String = "CFNullRef(0x${rawPtr.toULong().toString(16)})"
+
+    public companion object {
+        public val NULL: CFNullRef = CFNullRef(0L)
+
+        public fun fromVoidPtr(ptr: ConstPtr): CFNullRef = CFNullRef(ptr.rawAddress)
+    }
+}
+
+public val kCFAllocatorDefault: CFAllocatorRef
+    get() = CFAllocatorRef(CfNative.cfAllocatorDefaultPtr())
+
+public val kCFAllocatorSystemDefault: CFAllocatorRef
+    get() = CFAllocatorRef(CfNative.cfAllocatorSystemDefaultPtr())
+
+public val kCFAllocatorMalloc: CFAllocatorRef
+    get() = CFAllocatorRef(CfNative.cfAllocatorMallocPtr())
+
+public val kCFAllocatorMallocZone: CFAllocatorRef
+    get() = CFAllocatorRef(CfNative.cfAllocatorMallocZonePtr())
+
+public val kCFAllocatorNull: CFAllocatorRef
+    get() = CFAllocatorRef(CfNative.cfAllocatorNullPtr())
+
+public val kCFAllocatorUseContext: CFAllocatorRef
+    get() = CFAllocatorRef(CfNative.cfAllocatorUseContextPtr())
+
+public val kCFNull: CFNullRef
+    get() = CFNullRef(CfNative.cfNullPtr())
+
+public fun CFRetain(cf: CFTypeRef): CFTypeRef = CFTypeRef(CfNative.cfRetain(cf.rawPtr))
+
+public fun CFRelease(cf: CFTypeRef) {
+    CfNative.cfRelease(cf.rawPtr)
+}
+
+public fun CFGetTypeID(cf: CFTypeRef): CFTypeID = CfNative.cfGetTypeID(cf.rawPtr)
+
+public fun CFGetRetainCount(cf: CFTypeRef): CFIndex = CfNative.cfGetRetainCount(cf.rawPtr)
+
+public fun CFEqual(cf1: CFTypeRef, cf2: CFTypeRef): Int =
+    if (CfNative.cfEqual(cf1.rawPtr, cf2.rawPtr)) 1 else 0
+
+public fun CFEqual(cf1: CFTypeRef, cf2: ConstPtr): Int =
+    if (CfNative.cfEqual(cf1.rawPtr, cf2.rawAddress)) 1 else 0
+
+public fun CFHash(cf: CFTypeRef): CFHashCode = CfNative.cfHash(cf.rawPtr)
+
+public fun CFShow(cf: CFTypeRef) {
+    CfNative.cfShow(cf.rawPtr)
+}
+
+public fun CFCopyDescription(cf: CFTypeRef): io.github.kotlinmania.corefoundation.string.CFStringRef =
+    io.github.kotlinmania.corefoundation.string
+        .CFStringRef(CfNative.cfCopyDescription(cf.rawPtr))
+
+public fun CFNullGetTypeID(): CFTypeID = CfNative.cfNullGetTypeID()
+
+public fun CFAllocatorGetTypeID(): CFTypeID = CfNative.cfAllocatorGetTypeID()
 
 public interface CFIndexConvertible {
     /**
@@ -22,334 +160,315 @@ public interface CFIndexConvertible {
      * ensure the value is in range.
      */
     public fun toCfindex(): CFIndex
+
+    public fun toCFIndex(): CFIndex = toCfindex()
 }
 
 public fun Int.toCfindex(): CFIndex {
-    if (this > (CFIndex.MAX.toInt())) {
-        error("value out of range")
-    }
-    return ((this as Any?) as CFIndex)
+    require(this >= 0 || this >= Int.MIN_VALUE) { "value out of range" }
+    return this.toLong()
 }
+
+public fun Int.toCFIndex(): CFIndex = this.toLong()
+
+public fun Long.toCfindex(): CFIndex = this
+
+public fun Long.toCFIndex(): CFIndex = this
+
+public fun ULong.toCfindex(): CFIndex {
+    check(this <= Long.MAX_VALUE.toULong()) { "value out of range" }
+    return this.toLong()
+}
+
+public fun ULong.toCFIndex(): CFIndex = toCfindex()
 
 /**
- * Superclass of all Core Foundation objects.
+ * All Core Foundation wrapper types implement this interface. `Ref` is the associated typed
+ * Core Foundation reference (`CFTypeRef`, `CFArrayRef`, etc.).
  */
-public open class CFType(
-    public var value: CFTypeRef,
-) : TCFType<CFType, CFTypeRef>, ToVoid<CFType>, AutoCloseable {
-    public var field0: CFTypeRef
-        get() = value
-        set(v) {
-            value = v
-        }
-
-    override fun close() {
-        this.drop()
-    }
-
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    /**
-     * Try to downcast the `CFType` to a subclass. Checking if the instance is the
-     * correct subclass happens at runtime and `None` is returned if it is not the correct type.
-     * Works similar to [Box.downcast] and [CFPropertyList.downcast].
-     *
-     * # Examples
-     *
-     * ```kotlin
-     * // Create a string.
-     * val string: CFString = CFString.fromStaticString("FooBar")
-     * // Cast it up to a CFType.
-     * val cfType: CFType = string.asCftype()
-     * // Cast it down again.
-     * check(cfType.downcast<CFString>().unwrap().toString() == "FooBar")
-     * // Casting it to some other type will yield `None`
-     * check(cfType.downcast<CFBoolean>() == null)
-     * ```
-     *
-     * ```compile_fail
-     * # use coreFoundation.array.CFArray;
-     * # use coreFoundation.base.TCFType;
-     * # use coreFoundation.boolean.CFBoolean;
-     * # use coreFoundation.string.CFString;
-     * #
-     * let booleanArray = CFArray.fromCftypes(&[CFBoolean.trueValue()]).intoCftype();
-     *
-     * // This downcast is not allowed and causes compiler error, since it would cause undefined
-     * // behavior to access the elements of the array as a CFString:
-     * let invalidStringArray = booleanArray
-     *     .downcastInto::<CFArray<CFString>>()
-     *     .unwrap();
-     * ```
-     *
-     * [Box.downcast]: https://doc.rust-lang.org/std/boxed/struct.Holder.html#method.downcast
-     * [CFPropertyList.downcast]: ../propertylist/struct.CFPropertyList.html#method.downcast
-     */
-    public open fun <Ref, T : ConcreteCFType<T, Ref>> downcast(wrapUnderGetRuleTFn: (CFTypeRef) -> T): T? =
-        if (this.instanceOf<T>()) {
-            run {
-                val reference = T.Ref.fromVoidPtr(this.value)
-                wrapUnderGetRuleTFn(reference)
-            }
-        } else {
-            null
-        }
-
-    /**
-     * Similar to [downcast], but consumes self and can thus avoid touching the retain count.
-     *
-     * [downcast]: #method.downcast
-     */
-    public open fun <Ref, T : ConcreteCFType<T, Ref>> downcastInto(wrapUnderCreateRuleTFn: (CFTypeRef) -> T): T? =
-        if (this.instanceOf<T>()) {
-            run {
-                val reference = T.Ref.fromVoidPtr(this.value)
-                forget(this)
-                wrapUnderCreateRuleTFn(reference)
-            }
-        } else {
-            null
-        }
-
-    /**
-     * Formats the value using [CFCopyDescription].
-     *
-     * [CFCopyDescription]: https://developer.apple.com/documentation/corefoundation/1521252-cfcopydescription?language=objc
-     */
-    public open fun fmt(f: StringBuilder) {
-        val desc = CFString.wrapUnderCreateRule(CFCopyDescription(this.value))
-        desc.fmt(f)
-    }
-
-    public open fun clone(): CFType = TCFType.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: CFType): Boolean = CFEqual(this.asCftypeRef(), other.asCftypeRef()) != 0
-
-    public override fun asConcreteTypeRef(): CFTypeRef = this.value
-
-    public override fun asCftypeRef(): CFTypeRef = this.asConcreteTypeRef()
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFType(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public companion object {
-        public fun wrapUnderGetRule(reference: CFTypeRef): CFType {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1: CFTypeRef = CFRetain(reference)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
-
-        public fun wrapUnderCreateRule(obj: CFTypeRef): CFType {
-            check(!obj.isNull()) { "Attempted to create a NULL object." }
-            return CFType(obj)
-        }
-
-        public fun typeId(): CFTypeID {
-            // Note(pcwalton): Is this right?
-            return 0
-        }
-    }
-}
-
-public open class CFAllocator(
-    public var value: CFAllocatorRef,
-) : TCFType<CFAllocator, CFAllocatorRef>, ToVoid<CFAllocator>, ConcreteCFType<CFAllocator, Any>, AutoCloseable {
-    public var field0: CFAllocatorRef
-        get() = value
-        set(v) {
-            value = v
-        }
-
-    override fun close() {
-        this.drop()
-    }
-
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    public override fun asConcreteTypeRef(): CFAllocatorRef = this.value
-
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
-
-    public open fun clone(): CFAllocator = CFAllocator.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: CFAllocator): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFAllocator(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public companion object {
-        public fun wrapUnderGetRule(reference: CFAllocatorRef): CFAllocator {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFAllocatorRef)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
-
-        public fun wrapUnderCreateRule(reference: CFAllocatorRef): CFAllocator {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFAllocator(reference)
-        }
-
-        public fun typeId(): CFTypeID = CFAllocatorGetTypeID()
-
-        public fun new(context: CFAllocatorContext): CFAllocator =
-            run {
-                val allocatorRef = CFAllocatorCreate(kCFAllocatorDefault, context)
-                TCFType.wrapUnderCreateRule(allocatorRef)
-            }
-    }
-}
-
-public fun CFAllocatorRef.toVoid(): ConstPtr = this.asVoidPtr()
-
-/**
- * All Core Foundation types implement this trait. The associated type `Ref` specifies the
- * associated Core Foundation type: e.g. for `CFType` this is `CFTypeRef`; for `CFArray` this is
- * `CFArrayRef`.
- *
- * Most structs that implement this trait will do so via the [implTcftype] macro.
- *
- * [implTcftype]: ../macro.implTcftype.html
- */
-public interface TCFType<T, Ref> {
-    /**
-     * Returns the object as its concrete `TypeRef`.
-     */
+public interface TCFType<Ref : TCFTypeRef> : ToVoid<Any> {
     public fun asConcreteTypeRef(): Ref
 
-    /**
-     * Returns an instance of the object, wrapping the underlying `CFTypeRef` subclass. Use this
-     * when following Core Foundation's "Create Rule". The reference count is *not* bumped.
-     */
-    public fun wrapUnderCreateRule(obj: Ref): T
-
-    /**
-     * Returns the type ID for this class.
-     */
-    public fun typeId(): CFTypeID
-
-    /**
-     * Returns the object as a wrapped `CFType`. The reference count is incremented by one.
-     */
-    public fun asCftype(): CFType
-
-    /**
-     * Returns the object as a wrapped `CFType`. Consumes self and avoids changing the reference
-     * count.
-     */
-    public fun intoCftype(): CFType
-
-    /**
-     * Returns the object as a raw `CFTypeRef`. The reference count is not adjusted.
-     */
     public fun asCftypeRef(): CFTypeRef
 
-    /**
-     * Returns an instance of the object, wrapping the underlying `CFTypeRef` subclass. Use this
-     * when following Core Foundation's "Get Rule". The reference count *is* bumped.
-     */
-    public fun wrapUnderGetRule(reference: Ref): T
+    public fun asCFTypeRef(): CFTypeRef = asCftypeRef()
 
-    /**
-     * Returns the reference count of the object. It is unwise to do anything other than test
-     * whether the return value of this method is greater than zero.
-     */
-    public fun retainCount(): CFIndex = CFGetRetainCount(this.asCftypeRef())
+    public fun asCftype(): CFType = retainAsCFType(asCftypeRef().rawPtr)
 
-    /**
-     * Returns the type ID of this object.
-     */
-    public fun typeOf(): CFTypeID = CFGetTypeID(this.asCftypeRef())
+    public fun asCFType(): CFType = asCftype()
 
-    /**
-     * Writes a debugging version of this object on standard error.
-     */
+    public fun intoCftype(): CFType
+
+    public fun intoCFType(): CFType = intoCftype()
+
+    public fun retainCount(): CFIndex = CfNative.cfGetRetainCount(asCftypeRef().rawPtr)
+
+    public fun typeOf(): CFTypeID = CfNative.cfGetTypeID(asCftypeRef().rawPtr)
+
     public fun show() {
-        CFShow(this.asCftypeRef())
+        CfNative.cfShow(asCftypeRef().rawPtr)
     }
 
-    /**
-     * Returns `true` if this value is an instance of another type.
-     */
-    public fun <Ref, OtherCFType : TCFType<OtherCFType, Ref>> instanceOf(typeIdOtherCFTypeFn: () -> CFTypeID): Boolean = this.typeOf() == typeIdOtherCFTypeFn()
+    public fun <Other : Any, OtherRef : TCFTypeRef> instanceOf(otherClass: TCFTypeClass<Other, OtherRef>): Boolean =
+        typeOf() == otherClass.typeId()
+
+    public override fun toVoid(): ConstPtr = asConcreteTypeRef().asVoidPtr()
+}
+
+public inline fun <reified Other : Any> TCFType<*>.instanceOf(): Boolean {
+    val entry =
+        checkNotNull(CFTypeRegistry.entryFor(Other::class)) {
+            "Unregistered TCFType class: ${Other::class}"
+        }
+    return typeOf() == entry.typeId()
 }
 
 /**
- * A reference to an element inside a container
+ * Superclass wrapper of all Core Foundation objects.
  */
-public open class ItemRef<T>(
-    public var field0: T,
-    public var field1: Unit,
+public class CFType internal constructor(
+    private val ref: CFTypeRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFTypeRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFTypeRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFTypeRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = ref
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public fun clone(): CFType = wrapUnderGetRule(ref)
+
+    public fun eq(other: CFType): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    public fun <T : Any, T2Ref : TCFTypeRef> downcast(target: ConcreteCFTypeClass<T, T2Ref>): T? =
+        if (instanceOf(target)) {
+            target.wrapUnderGetRule(target.refFromVoidPtr(ref.asVoidPtr()))
+        } else {
+            null
+        }
+
+    public fun <T : Any, T2Ref : TCFTypeRef> downcastInto(target: ConcreteCFTypeClass<T, T2Ref>): T? =
+        if (instanceOf(target)) {
+            val converted = target.refFromVoidPtr(ref.asVoidPtr())
+            owner.disarm()
+            target.wrapUnderCreateRule(converted)
+        } else {
+            drop()
+            null
+        }
+
+    public fun downcastByEntry(entry: io.github.kotlinmania.corefoundation.CFTypeRegistryEntry): Any? =
+        if (typeOf() == entry.typeId()) {
+            entry.wrapGet(ref.asVoidPtr())
+        } else {
+            null
+        }
+
+    public fun downcastIntoByEntry(entry: io.github.kotlinmania.corefoundation.CFTypeRegistryEntry): Any? =
+        if (typeOf() == entry.typeId()) {
+            val ptr = ref.asVoidPtr()
+            owner.disarm()
+            entry.wrapCreate(ptr)
+        } else {
+            drop()
+            null
+        }
+
+    override fun equals(other: Any?): Boolean =
+        other is CFType && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : ConcreteCFTypeClass<CFType, CFTypeRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFType::class,
+                this,
+            ) { ptr -> CFType(CFTypeRef(ptr.rawAddress), owned = false) }
+        }
+
+        public override fun typeId(): CFTypeID = 0uL
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFTypeRef = CFTypeRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFTypeRef): CFType {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFType(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFTypeRef): CFType {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFType(CFTypeRef(retained), owned = true)
+        }
+
+        internal fun borrowFromVoid(ptr: ConstPtr): CFType = CFType(CFTypeRef(ptr.rawAddress), owned = false)
+    }
+}
+
+public inline fun <reified T : Any> CFType.downcast(): T? {
+    val entry =
+        checkNotNull(CFTypeRegistry.concreteEntryFor(T::class)) {
+            "Type ${T::class} is not a ConcreteCFType"
+        }
+    val raw = downcastByEntry(entry) ?: return null
+    return raw as T
+}
+
+public inline fun <reified T : Any> CFType.downcastInto(): T? {
+    val entry =
+        checkNotNull(CFTypeRegistry.concreteEntryFor(T::class)) {
+            "Type ${T::class} is not a ConcreteCFType"
+        }
+    val raw = downcastIntoByEntry(entry) ?: return null
+    return raw as T
+}
+
+public fun interface CFAllocatorDeallocateCallBack {
+    public fun invoke(ptr: MutPtr, info: MutPtr)
+}
+
+public class CFAllocatorContextSpec(
+    public val version: CFIndex = 0L,
+    public val info: MutPtr = MutPtr(0L),
+    public val deallocate: CFAllocatorDeallocateCallBack? = null,
+)
+
+public class CFAllocator internal constructor(
+    private val ref: CFAllocatorRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFAllocatorRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFAllocatorRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public fun clone(): CFAllocator = wrapUnderGetRule(ref)
+
+    public fun eq(other: CFAllocator): Boolean = asCftype().eq(other.asCftype())
+
+    override fun equals(other: Any?): Boolean =
+        other is CFAllocator && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : ConcreteCFTypeClass<CFAllocator, CFAllocatorRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFAllocator::class,
+                this,
+            ) { ptr -> CFAllocator(CFAllocatorRef(ptr.rawAddress), owned = false) }
+        }
+
+        public override fun typeId(): CFTypeID = CfNative.cfAllocatorGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFAllocatorRef = CFAllocatorRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFAllocatorRef): CFAllocator {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFAllocator(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFAllocatorRef): CFAllocator {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFAllocator(CFAllocatorRef(retained), owned = true)
+        }
+
+        public fun new(context: CFAllocatorContextSpec): CFAllocator {
+            val cb = context.deallocate
+            val raw =
+                CfNative.cfAllocatorCreateDeallocator(
+                    context.info.rawAddress,
+                    if (cb != null) {
+                        { ptr, info -> cb.invoke(MutPtr(ptr), MutPtr(info)) }
+                    } else {
+                        null
+                    },
+                )
+            return wrapUnderCreateRule(CFAllocatorRef(raw))
+        }
+    }
+}
+
+/**
+ * Borrowed element reference inside a Core Foundation container (`CFArray`, `CFDictionary`).
+ */
+public class ItemRef<T>(
+    public val value: T,
 ) {
-    public open fun deref(): T = this.field0
+    public fun deref(): T = value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = this.field0.fmt(f)
+    override fun equals(other: Any?): Boolean =
+        when (other) {
+            is ItemRef<*> -> value == other.value
+            else -> false
+        }
 
-    public open fun eq(other: ItemRef<T>): Boolean = this.field0.eq(other.field0)
+    override fun hashCode(): Int = value?.hashCode() ?: 0
 
-    public companion object
+    override fun toString(): String = value.toString()
 }
 
 /**
- * A reference to a mutable element inside a container
+ * Mutable element reference inside a Core Foundation container.
  */
-public open class ItemMutRef<T>(
-    public var field0: T,
-    public var field1: Unit,
+public class ItemMutRef<T>(
+    public var value: T,
 ) {
-    public open fun deref(): T = this.field0
+    public fun deref(): T = value
 
-    public open fun derefMut(): T = this.field0
+    override fun equals(other: Any?): Boolean =
+        when (other) {
+            is ItemMutRef<*> -> value == other.value
+            else -> false
+        }
 
-    public open fun fmt(f: StringBuilder): Result<Unit, Unit> = this.field0.fmt(f)
+    override fun hashCode(): Int = value?.hashCode() ?: 0
 
-    public open fun eq(other: ItemMutRef<T>): Boolean = this.field0.eq(other.field0)
-
-    public companion object
+    override fun toString(): String = value.toString()
 }
 
-/**
- * A trait describing how to convert from the stored `* cVoid` to the desired `T`
- */
-public interface FromMutVoid<T> {
-    public fun fromMutVoid(x: MutPtr): ItemMutRef<T>
-}
-
-public fun fromMutVoidUInt(x: MutPtr): ItemMutRef<UInt> = ItemMutRef(x.rawAddress.toUInt(), Unit)
-
-public fun fromMutVoidConstPtrCVoid(x: MutPtr): ItemMutRef<ConstPtr> = ItemMutRef(x, Unit)
-
-public fun <Ref, T : TCFType<T, Ref>> fromMutVoidT(x: MutPtr): ItemMutRef<T> = ItemMutRef(TCFType.wrapUnderCreateRule(T.Ref.fromVoidPtr(x)), Unit)
-
-/**
- * A trait describing how to convert from the stored `* const cVoid` to the desired `T`
- */
 public interface FromVoid<T> {
     public fun fromVoid(x: ConstPtr): ItemRef<T>
 }
 
-public fun fromVoidUInt(x: ConstPtr): ItemRef<UInt> {
-    // Functions like CGFontCopyTableTags treat the void*'s as u32's
-    // so we convert by casting directly
-    return ItemRef(x.rawAddress.toUInt(), Unit)
+public interface FromMutVoid<T> {
+    public fun fromMutVoid(x: MutPtr): ItemMutRef<T>
 }
 
-public fun fromVoidConstPtrCVoid(x: ConstPtr): ItemRef<ConstPtr> = ItemRef(x, Unit)
-
-public fun <Ref, T : TCFType<T, Ref>> fromVoidT(x: ConstPtr): ItemRef<T> = ItemRef(TCFType.wrapUnderCreateRule(T.Ref.fromVoidPtr(x)), Unit)
-
-/**
- * A trait describing how to convert from the stored `* const cVoid` to the desired `T`
- */
-public interface ToVoid<T> {
+public interface ToVoid<out T> {
     public fun toVoid(): ConstPtr
 }
 
 public fun ConstPtr.toVoid(): ConstPtr = this
 
-public fun CFTypeRef.toVoid(): ConstPtr = this.asVoidPtr()
+public fun TCFTypeRef.toVoid(): ConstPtr = asVoidPtr()

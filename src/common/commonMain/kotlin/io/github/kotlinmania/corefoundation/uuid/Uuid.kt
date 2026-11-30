@@ -1,97 +1,158 @@
-// port-lint: source uuid.rs
+// port-lint: source src/uuid.rs
 package io.github.kotlinmania.corefoundation.uuid
 
-import io.github.kotlinmania.corefoundation.CFRelease
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
 import io.github.kotlinmania.corefoundation.ConcreteCFType
-import io.github.kotlinmania.corefoundation.base.TCFType
-import io.github.kotlinmania.corefoundation.base.ToVoid
-import io.github.kotlinmania.corefoundation.base.toVoid
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
+import io.github.kotlinmania.corefoundation.ConcreteCFTypeClass
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.CFTypeID
+import io.github.kotlinmania.corefoundation.base.CFTypeRef
+import io.github.kotlinmania.corefoundation.base.TCFTypeRef
+import io.github.kotlinmania.corefoundation.implCftypeDescription
+import io.github.kotlinmania.corefoundation.internal.CfNative
+import io.github.kotlinmania.corefoundation.string.CFString
+import io.github.kotlinmania.corefoundation.string.CFStringRef
+import io.github.kotlinmania.corefoundation.transferIntoCFType
+import io.github.kotlinmania.corefoundationsys.uuid.CFUUIDBytes
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
 import io.github.kotlinmania.uuid.Uuid
 
-// Core Foundation UUID objects.
+public class CFUUIDRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
 
-public typealias Ref = CFUUIDRef
+    override fun hashCode(): Int = rawPtr.hashCode()
 
-/**
- * A UUID.
- */
-public open class Cfuuid(
-    public var value: CFUUIDRef,
-) : TCFType<Cfuuid, CFUUIDRef>, ToVoid<Cfuuid>, ConcreteCFType<Cfuuid, Any>, AutoCloseable {
-    public var field0: CFUUIDRef
-        get() = value
-        set(v) {
-            value = v
-        }
-
-    override fun close() {
-        this.drop()
-    }
-
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    public override fun asConcreteTypeRef(): CFUUIDRef = this.value
-
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
-
-    public open fun clone(): Cfuuid = Cfuuid.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: Cfuuid): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCfuuid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun fmt(f: StringBuilder) {
-        this.asCftype().fmt(f)
-    }
+    override fun toString(): String = "CFUUIDRef(0x${rawPtr.toULong().toString(16)})"
 
     public companion object {
-        public fun wrapUnderGetRule(reference: CFUUIDRef): Cfuuid {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFUUIDRef)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
+        public val NULL: CFUUIDRef = CFUUIDRef(0L)
 
-        public fun wrapUnderCreateRule(reference: CFUUIDRef): Cfuuid {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return cfuuid(reference)
-        }
-
-        public fun typeId(): CFTypeID = CFUUIDGetTypeID()
-
-        public fun new(): Cfuuid =
-            run {
-                val uuidRef = CFUUIDCreate(kCFAllocatorDefault)
-                TCFType.wrapUnderCreateRule(uuidRef)
-            }
-
-        public fun default(): Cfuuid = Cfuuid.new()
-
-        public fun from(uuid: Uuid): Cfuuid {
-            val b = uuid.asBytes()
-            val bytes = CFUUIDBytes(byte0 = b[0], byte1 = b[1], byte2 = b[2], byte3 = b[3], byte4 = b[4], byte5 = b[5], byte6 = b[6], byte7 = b[7], byte8 = b[8], byte9 = b[9], byte10 = b[10], byte11 = b[11], byte12 = b[12], byte13 = b[13], byte14 = b[14], byte15 = b[15])
-            return run {
-                val uuidRef = CFUUIDCreateFromUUIDBytes(kCFAllocatorDefault, bytes)
-                TCFType.wrapUnderCreateRule(uuidRef)
-            }
-        }
+        public fun fromVoidPtr(ptr: ConstPtr): CFUUIDRef = CFUUIDRef(ptr.rawAddress)
     }
 }
 
-public fun CFUUIDRef.toVoid(): ConstPtr = this.asVoidPtr()
+public fun CFUUIDGetTypeID(): CFTypeID = CfNative.cfUuidGetTypeID()
 
-public fun fromUuid(value: Cfuuid): Uuid {
-    val b = CFUUIDGetUUIDBytes(value.value)
-    val bytes = listOf(b.byte0, b.byte1, b.byte2, b.byte3, b.byte4, b.byte5, b.byte6, b.byte7, b.byte8, b.byte9, b.byte10, b.byte11, b.byte12, b.byte13, b.byte14, b.byte15)
-    return Uuid.fromBytes(bytes)
+/**
+ * Core Foundation UUID wrapper with `uuid-kotlin` conversion support.
+ */
+public class CFUUID internal constructor(
+    private val ref: CFUUIDRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFUUIDRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFUUIDRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFUUIDRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public fun clone(): CFUUID = wrapUnderGetRule(ref)
+
+    public fun uuidBytes(): CFUUIDBytes {
+        val raw = CfNative.cfUuidGetBytes(ref.rawPtr)
+        return CFUUIDBytes(
+            byte0 = raw[0].toUByte(),
+            byte1 = raw[1].toUByte(),
+            byte2 = raw[2].toUByte(),
+            byte3 = raw[3].toUByte(),
+            byte4 = raw[4].toUByte(),
+            byte5 = raw[5].toUByte(),
+            byte6 = raw[6].toUByte(),
+            byte7 = raw[7].toUByte(),
+            byte8 = raw[8].toUByte(),
+            byte9 = raw[9].toUByte(),
+            byte10 = raw[10].toUByte(),
+            byte11 = raw[11].toUByte(),
+            byte12 = raw[12].toUByte(),
+            byte13 = raw[13].toUByte(),
+            byte14 = raw[14].toUByte(),
+            byte15 = raw[15].toUByte(),
+        )
+    }
+
+    public fun toUuid(): Uuid = Uuid.fromBytes(CfNative.cfUuidGetBytes(ref.rawPtr))
+
+    public fun toCFString(): CFString =
+        CFString.wrapUnderCreateRule(CFStringRef(CfNative.cfUuidCreateString(ref.rawPtr)))
+
+    public fun eq(other: CFUUID): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFUUID && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : ConcreteCFTypeClass<CFUUID, CFUUIDRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFUUID::class,
+                this,
+            ) { ptr -> CFUUID(CFUUIDRef(ptr.rawAddress), owned = false) }
+        }
+
+        public override fun typeId(): CFTypeID = CfNative.cfUuidGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFUUIDRef = CFUUIDRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFUUIDRef): CFUUID {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFUUID(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFUUIDRef): CFUUID {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFUUID(CFUUIDRef(retained), owned = true)
+        }
+
+        public fun new(): CFUUID = wrapUnderCreateRule(CFUUIDRef(CfNative.cfUuidCreate()))
+
+        public fun default(): CFUUID = new()
+
+        public fun fromUuidBytes(bytes: CFUUIDBytes): CFUUID {
+            val rawBytes =
+                byteArrayOf(
+                    bytes.byte0.toByte(),
+                    bytes.byte1.toByte(),
+                    bytes.byte2.toByte(),
+                    bytes.byte3.toByte(),
+                    bytes.byte4.toByte(),
+                    bytes.byte5.toByte(),
+                    bytes.byte6.toByte(),
+                    bytes.byte7.toByte(),
+                    bytes.byte8.toByte(),
+                    bytes.byte9.toByte(),
+                    bytes.byte10.toByte(),
+                    bytes.byte11.toByte(),
+                    bytes.byte12.toByte(),
+                    bytes.byte13.toByte(),
+                    bytes.byte14.toByte(),
+                    bytes.byte15.toByte(),
+                )
+            return wrapUnderCreateRule(CFUUIDRef(CfNative.cfUuidCreateFromBytes(rawBytes)))
+        }
+
+        public fun from(uuid: Uuid): CFUUID =
+            wrapUnderCreateRule(CFUUIDRef(CfNative.cfUuidCreateFromBytes(uuid.asBytes())))
+    }
 }
+
+public fun Uuid.Companion.from(valUuid: CFUUID): Uuid = valUuid.toUuid()

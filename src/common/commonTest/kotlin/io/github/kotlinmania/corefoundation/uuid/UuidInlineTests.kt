@@ -1,17 +1,18 @@
-// port-lint: tests uuid.rs
+// port-lint: tests src/uuid.rs
 package io.github.kotlinmania.corefoundation.uuid
 
-import io.github.kotlinmania.rustlang.core.clone.clone
 import io.github.kotlinmania.uuid.Uuid
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
-// Core Foundation UUID objects.
-
-public class UuidInlineTests {
-    @kotlin.test.Test
-    public fun uuidConversion() {
-        val cfUuid = Cfuuid.new()
-        val uuid: Uuid = cfUuid.clone().into()
-        val converted = Cfuuid.from(uuid)
-        check(cfUuid == converted)
+class UuidInlineTests {
+    @Test
+    fun uuidConversion() {
+        val cfUuid = CFUUID.new()
+        val uuid: Uuid = Uuid.from(cfUuid.clone())
+        val converted = CFUUID.from(uuid)
+        assertEquals(cfUuid, converted)
+        converted.drop()
+        cfUuid.drop()
     }
 }

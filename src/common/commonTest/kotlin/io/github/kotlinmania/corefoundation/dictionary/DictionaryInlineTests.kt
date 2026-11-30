@@ -1,90 +1,170 @@
-// port-lint: tests dictionary.rs
+// port-lint: tests src/dictionary.rs
 package io.github.kotlinmania.corefoundation.dictionary
 
+import io.github.kotlinmania.corefoundation.base.CFType
 import io.github.kotlinmania.corefoundation.boolean.CFBoolean
 import io.github.kotlinmania.corefoundation.number.CFNumber
 import io.github.kotlinmania.corefoundation.string.CFString
-import io.github.kotlinmania.rustlang.core.clone.clone
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-// Dictionaries of key-value pairs.
-
-public class DictionaryInlineTests {
-    @kotlin.test.Test
-    public fun dictionary() {
+class DictionaryInlineTests {
+    @Test
+    fun dictionary() {
         val bar = CFString.fromStaticString("Bar")
         val baz = CFString.fromStaticString("Baz")
         val boo = CFString.fromStaticString("Boo")
         val foo = CFString.fromStaticString("Foo")
         val tru = CFBoolean.trueValue()
         val n42 = CFNumber.from(42)
-        val d = CFDictionary.fromCftypePairs(listOf(Pair(bar.asCftype(), boo.asCftype()), Pair(baz.asCftype(), tru.asCftype()), Pair(foo.asCftype(), n42.asCftype())))
+
+        val d =
+            CFDictionary.fromCFTypePairs(
+                listOf(
+                    CFDictionaryEntry(bar.asCftype(), boo.asCftype()),
+                    CFDictionaryEntry(baz.asCftype(), tru.asCftype()),
+                    CFDictionaryEntry(foo.asCftype(), n42.asCftype()),
+                ),
+            )
+
         val (v1, v2) = d.getKeysAndValues()
-        check(v1 == listOf(bar.asCftypeRef(), baz.asCftypeRef(), foo.asCftypeRef()))
-        check(v2 == listOf(boo.asCftypeRef(), tru.asCftypeRef(), n42.asCftypeRef()))
+        assertEquals(
+            setOf(bar.asCftypeRef().asVoidPtr(), baz.asCftypeRef().asVoidPtr(), foo.asCftypeRef().asVoidPtr()),
+            v1.toSet(),
+        )
+        assertEquals(
+            setOf(boo.asCftypeRef().asVoidPtr(), tru.asCftypeRef().asVoidPtr(), n42.asCftypeRef().asVoidPtr()),
+            v2.toSet(),
+        )
+
+        d.drop()
+        listOf(bar, baz, boo, foo).forEach { it.drop() }
+        tru.drop()
+        n42.drop()
     }
 
-    @kotlin.test.Test
-    public fun mutableDictionary() {
+    @Test
+    fun mutableDictionary() {
         val bar = CFString.fromStaticString("Bar")
         val baz = CFString.fromStaticString("Baz")
         val boo = CFString.fromStaticString("Boo")
         val foo = CFString.fromStaticString("Foo")
         val tru = CFBoolean.trueValue()
         val n42 = CFNumber.from(42)
-        val d = CFMutableDictionary.new()
-        d.add(bar, boo.asCftype())
-        d.add(baz, tru.asCftype())
-        d.add(foo, n42.asCftype())
-        check(d.len() == 3)
+
+        val d = CFMutableDictionary.new<CFString, CFType>()
+        val booCf = boo.asCftype()
+        val truCf = tru.asCftype()
+        val n42Cf = n42.asCftype()
+        d.add(bar, booCf)
+        d.add(baz, truCf)
+        d.add(foo, n42Cf)
+        assertEquals(3, d.len())
+
         val (v1, v2) = d.getKeysAndValues()
-        check(v1 == listOf(bar.asCftypeRef(), baz.asCftypeRef(), foo.asCftypeRef()))
-        check(v2 == listOf(boo.asCftypeRef(), tru.asCftypeRef(), n42.asCftypeRef()))
+        assertEquals(
+            setOf(bar.asCftypeRef().asVoidPtr(), baz.asCftypeRef().asVoidPtr(), foo.asCftypeRef().asVoidPtr()),
+            v1.toSet(),
+        )
+        assertEquals(
+            setOf(boo.asCftypeRef().asVoidPtr(), tru.asCftypeRef().asVoidPtr(), n42.asCftypeRef().asVoidPtr()),
+            v2.toSet(),
+        )
+
         d.remove(baz)
-        check(d.len() == 2)
-        val (v11, v21) = d.getKeysAndValues()
-        check(v11 == listOf(bar.asCftypeRef(), foo.asCftypeRef()))
-        check(v21 == listOf(boo.asCftypeRef(), n42.asCftypeRef()))
+        assertEquals(2, d.len())
+
+        val (v3, v4) = d.getKeysAndValues()
+        assertEquals(setOf(bar.asCftypeRef().asVoidPtr(), foo.asCftypeRef().asVoidPtr()), v3.toSet())
+        assertEquals(setOf(boo.asCftypeRef().asVoidPtr(), n42.asCftypeRef().asVoidPtr()), v4.toSet())
+
         d.removeAll()
-        check(d.len() == 0)
+        assertEquals(0, d.len())
+
+        d.drop()
+        listOf(booCf, truCf, n42Cf).forEach { it.drop() }
+        listOf(bar, baz, boo, foo).forEach { it.drop() }
+        tru.drop()
+        n42.drop()
     }
 
-    @kotlin.test.Test
-    public fun dictFindAndContainsKey() {
-        val dict = CFDictionary.fromCftypePairs(listOf(Pair(CFString.fromStaticString("hello"), CFBoolean.trueValue())))
+    @Test
+    fun dictFindAndContainsKey() {
+        val helloKey = CFString.fromStaticString("hello")
+        val trueVal = CFBoolean.trueValue()
+        val dict = CFDictionary.fromCFTypePairs(listOf(CFDictionaryEntry(helloKey, trueVal)))
+        helloKey.drop()
+        trueVal.drop()
+
         val key = CFString.fromStaticString("hello")
         val invalidKey = CFString.fromStaticString("foobar")
-        check(dict.containsKey(key))
-        check(!dict.containsKey(invalidKey))
-        val value = (dict.indexOf(key).takeIf { it >= 0 })!!.clone()
-        check(value == CFBoolean.trueValue())
-        check(dict.indexOf(invalidKey).takeIf { it >= 0 } == null)
+
+        assertTrue(dict.containsKey(key))
+        assertFalse(dict.containsKey(invalidKey))
+
+        val value = dict.find(key)!!.value.clone()
+        assertEquals(CFBoolean.trueValue(), value)
+        assertNull(dict.find(invalidKey))
+
+        value.drop()
+        key.drop()
+        invalidKey.drop()
+        dict.drop()
     }
 
-    @kotlin.test.Test
-    public fun convertImmutableToMutableDict() {
-        val dict: CFDictionary<CFString, CFBoolean> = CFDictionary.fromCftypePairs(listOf(Pair(CFString.fromStaticString("Foo"), CFBoolean.trueValue())))
+    @Test
+    fun convertImmutableToMutableDict() {
+        val foo = CFString.fromStaticString("Foo")
+        val trueVal = CFBoolean.trueValue()
+        val dict: CFDictionary<CFString, CFBoolean> =
+            CFDictionary.fromCFTypePairs(listOf(CFDictionaryEntry(foo, trueVal)))
+        foo.drop()
+        trueVal.drop()
+
         val mutDict = CFMutableDictionary.from(dict)
-        check(dict.retainCount() == 1)
-        check(mutDict.retainCount() == 1)
-        check(mutDict.len() == 1)
-        check(mutDict.get(CFString.fromStaticString("Foo")) == CFBoolean.trueValue())
-        mutDict.add(CFString.fromStaticString("Bar"), CFBoolean.falseValue())
-        check(dict.len() == 1)
-        check(mutDict.len() == 2)
+        assertEquals(1L, dict.retainCount())
+        assertEquals(1L, mutDict.retainCount())
+
+        assertEquals(1, mutDict.len())
+        val lookupFoo = CFString.fromStaticString("Foo")
+        assertEquals(CFBoolean.trueValue(), mutDict.get(lookupFoo).value)
+        lookupFoo.drop()
+
+        val bar = CFString.fromStaticString("Bar")
+        val falseVal = CFBoolean.falseValue()
+        mutDict.add(bar, falseVal)
+        bar.drop()
+        falseVal.drop()
+
+        assertEquals(1, dict.len())
+        assertEquals(2, mutDict.len())
+
+        mutDict.drop()
+        dict.drop()
     }
 
-    @kotlin.test.Test
-    public fun mutableDictionaryAsImmutable() {
+    @Test
+    fun mutableDictionaryAsImmutable() {
         val mutDict: CFMutableDictionary<CFString, CFBoolean> = CFMutableDictionary.new()
-        mutDict.add(CFString.fromStaticString("Bar"), CFBoolean.falseValue())
-        check(mutDict.retainCount() == 1)
+        val bar = CFString.fromStaticString("Bar")
+        val falseVal = CFBoolean.falseValue()
+        mutDict.add(bar, falseVal)
+        bar.drop()
+        falseVal.drop()
+        assertEquals(1L, mutDict.retainCount())
+
         val dict = mutDict.toImmutable()
-        check(mutDict.retainCount() == 2)
-        check(dict.retainCount() == 2)
-        check(dict.get(CFString.fromStaticString("Bar")) == CFBoolean.falseValue())
-        (dict).let { }
-        check(mutDict.retainCount() == 1)
+        assertEquals(2L, mutDict.retainCount())
+        assertEquals(2L, dict.retainCount())
+        val lookupBar = CFString.fromStaticString("Bar")
+        assertEquals(CFBoolean.falseValue(), dict.get(lookupBar).value)
+        lookupBar.drop()
+
+        dict.drop()
+        assertEquals(1L, mutDict.retainCount())
+        mutDict.drop()
     }
 }

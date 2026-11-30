@@ -1,27 +1,28 @@
-// port-lint: tests date.rs
+// port-lint: tests src/date.rs
 package io.github.kotlinmania.corefoundation.date
 
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Equal
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Greater
-import io.github.kotlinmania.rustlang.core.cmp.Ordering.Less
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
-// Core Foundation date objects.
-
-public class DateInlineTests {
-    @kotlin.test.Test
-    public fun dateComparison() {
+class DateInlineTests {
+    @Test
+    fun dateComparison() {
         val now = CFDate.now()
         val past = CFDate.new(now.absTime() - 1.0)
-        check(now.cmp(past) == Ordering.Greater)
-        check(now.cmp(now) == Ordering.Equal)
-        check(past.cmp(now) == Ordering.Less)
+        assertEquals(Ordering.Greater, now.cmp(past))
+        assertEquals(Ordering.Equal, now.cmp(now))
+        assertEquals(Ordering.Less, past.cmp(now))
+        past.drop()
+        now.drop()
     }
 
-    @kotlin.test.Test
-    public fun dateEquality() {
+    @Test
+    fun dateEquality() {
         val now = CFDate.now()
         val sameTime = CFDate.new(now.absTime())
-        check(now == sameTime)
+        assertEquals(now, sameTime)
+        sameTime.drop()
+        now.drop()
     }
 }

@@ -1,13 +1,26 @@
-// port-lint: tests timezone.rs
+// port-lint: tests src/timezone.rs
 package io.github.kotlinmania.corefoundation.timezone
 
-// Core Foundation time zone objects.
+import io.github.kotlinmania.corefoundation.date.CFDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-public class TimezoneInlineTests {
-    @kotlin.test.Test
-    public fun timezoneComparison() {
+class TimezoneInlineTests {
+    @Test
+    fun timezoneComparison() {
         val system = CFTimeZone.system()
-        val default = CFTimeZone.default()
-        check(system == default)
+        val defaultTz = CFTimeZone.default()
+        assertEquals(system, defaultTz)
+        assertTrue(system.name().charLen() > 0L)
+
+        val fixed = CFTimeZone.new(3600.0)
+        val now = CFDate.now()
+        assertEquals(3600.0, fixed.secondsFromGmt(now))
+
+        now.drop()
+        fixed.drop()
+        defaultTz.drop()
+        system.drop()
     }
 }

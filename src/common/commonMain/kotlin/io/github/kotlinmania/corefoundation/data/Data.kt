@@ -1,142 +1,193 @@
-// port-lint: source data.rs
+// port-lint: source src/data.rs
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
 package io.github.kotlinmania.corefoundation.data
 
-import io.github.kotlinmania.corefoundation.CFAllocatorContext
-import io.github.kotlinmania.corefoundation.CFRelease
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
 import io.github.kotlinmania.corefoundation.ConcreteCFType
-import io.github.kotlinmania.corefoundation.base.CFAllocator
-import io.github.kotlinmania.corefoundation.base.TCFType
-import io.github.kotlinmania.corefoundation.base.ToVoid
-import io.github.kotlinmania.corefoundation.base.toVoid
-import io.github.kotlinmania.corefoundationsys.base.CFIndex
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.linearSliceView
-import io.github.kotlinmania.rustlang.core.mem.mutPtrFromRustCast
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFIndex
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.CFTypeID
+import io.github.kotlinmania.corefoundation.base.CFTypeRef
+import io.github.kotlinmania.corefoundation.base.TCFTypeRef
+import io.github.kotlinmania.corefoundation.implCftypeDescription
+import io.github.kotlinmania.corefoundation.internal.CfNative
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyList
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListClass
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListRegistry
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListSubClass
+import io.github.kotlinmania.corefoundation.propertylist.transferIntoCFPropertyList
+import io.github.kotlinmania.corefoundation.transferIntoCFType
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicInt
 
-// Core Foundation byte buffers.
+public val kCFDataSearchBackwards: ULong =
+    io.github.kotlinmania.corefoundationsys.data.kCFDataSearchBackwards
+        .toULong()
+public val kCFDataSearchAnchored: ULong =
+    io.github.kotlinmania.corefoundationsys.data.kCFDataSearchAnchored
+        .toULong()
 
-public typealias Ref = CFDataRef
+public class CFDataRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
 
-/**
- * A byte buffer.
- */
-public open class CFData(
-    public var value: CFDataRef,
-) : TCFType<CFData, CFDataRef>, ToVoid<CFData>, ConcreteCFType<CFData, Any>, AutoCloseable {
-    public var field0: CFDataRef
-        get() = value
-        set(v) {
-            value = v
-        }
+    override fun hashCode(): Int = rawPtr.hashCode()
 
-    override fun close() {
-        this.drop()
-    }
-
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    public override fun asConcreteTypeRef(): CFDataRef = this.value
-
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
-
-    public open fun clone(): CFData = CFData.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: CFData): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFData(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun fmt(f: StringBuilder) {
-        this.asCftype().fmt(f)
-    }
-
-    /**
-     * Returns a pointer to the underlying bytes in this data. Note that this byte buffer is
-     * read-only.
-     */
-    public open fun bytes(): List<UByte> {
-        return run {
-            val ptr = CFDataGetBytePtr(this.value)
-            // Rust slice must never have a NULL pointer
-            if (ptr.isNull()) {
-                return listOf()
-            }
-            linearSliceView(ptr, (this.len()).toInt(), PrimitiveLayouts.U8)
-        }
-    }
-
-    /**
-     * Returns the length of this byte buffer.
-     */
-    public open fun len(): CFIndex = CFDataGetLength(this.value)
-
-    /**
-     * Returns `true` if this byte buffer is empty.
-     */
-    public open fun isEmpty(): Boolean = this.len() == 0
-
-    public open fun deref(): List<UByte> = this.bytes()
+    override fun toString(): String = "CFDataRef(0x${rawPtr.toULong().toString(16)})"
 
     public companion object {
-        public fun wrapUnderGetRule(reference: CFDataRef): CFData {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFDataRef)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
+        public val NULL: CFDataRef = CFDataRef(0L)
 
-        public fun wrapUnderCreateRule(reference: CFDataRef): CFData {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFData(reference)
-        }
-
-        public fun typeId(): CFTypeID = CFDataGetTypeID()
-
-        /**
-         * Creates a [CFData] around a copy `buffer`
-         */
-        public fun fromBuffer(buffer: List<UByte>): CFData =
-            run {
-                val dataRef = CFDataCreate(kCFAllocatorDefault, buffer.asPtr(), buffer.size.toCfindex())
-                TCFType.wrapUnderCreateRule(dataRef)
-            }
-
-        /**
-         * Creates a [CFData] referencing `buffer` without creating a copy
-         */
-        public fun fromArc(buffer: List<UByte>): CFData =
-            run {
-                fun deallocate(arg0: MutPtr, info: MutPtr) {
-                    run {
-                        (Arc.fromRaw((MutPtr(info.rawAddress, info.rawMeta)).asConstPtr())).let { }
-                    }
-                }
-                val ptr = constPtrFromRustCast(buffer.asPtr())
-                val len = buffer.size.toCfindex()
-                val info = mutPtrFromRustCast(Arc.intoRaw(buffer))
-                // Use a separate allocator for each allocation because
-                // we need `info` to do the deallocation vs. `ptr`
-                val allocator = CFAllocator.new(CFAllocatorContext(info = info, version = 0, retain = null, reallocate = null, release = null, copyDescription = null, allocate = null, deallocate = deallocate<List<UByte>>, preferredSize = null))
-                val dataRef = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, ptr, len, allocator.asCftypeRef())
-                TCFType.wrapUnderCreateRule(dataRef)
-            }
+        public fun fromVoidPtr(ptr: ConstPtr): CFDataRef = CFDataRef(ptr.rawAddress)
     }
 }
 
-public fun CFDataRef.toVoid(): ConstPtr = this.asVoidPtr()
+public fun CFDataGetTypeID(): CFTypeID = CfNative.cfDataGetTypeID()
+
+/**
+ * Byte-slice provider interface corresponding to `T: AsRef<[u8]> + Sync + Send` for [CFData.fromArc].
+ */
+public interface CFByteBuffer {
+    public fun asBytes(): ByteArray
+
+    public fun onDrop() {}
+}
+
+/**
+ * Reference-counted shared byte-buffer handle for zero-copy [CFData.fromArc] deallocation.
+ */
+public class CFArc<T : CFByteBuffer> private constructor(
+    private val inner: T,
+    private val refCount: AtomicInt,
+) {
+    private val droppedThisHandle: AtomicBoolean = AtomicBoolean(false)
+
+    public val value: T
+        get() = inner
+
+    public fun clone(): CFArc<T> {
+        val prev = refCount.fetchAndAdd(1)
+        check(prev > 0) { "Cannot clone already-dropped CFArc" }
+        return CFArc(inner, refCount)
+    }
+
+    public fun drop() {
+        if (droppedThisHandle.compareAndSet(expectedValue = false, newValue = true)) {
+            if (refCount.fetchAndAdd(-1) == 1) {
+                inner.onDrop()
+            }
+        }
+    }
+
+    internal fun transferRaw(): CFArc<T> {
+        val transferred = clone()
+        drop()
+        return transferred
+    }
+
+    public companion object {
+        public fun <T : CFByteBuffer> new(value: T): CFArc<T> = CFArc(value, AtomicInt(1))
+
+        public fun fromBytes(bytes: ByteArray): CFArc<CFByteBuffer> {
+            val copy = bytes.copyOf()
+            return new(
+                object : CFByteBuffer {
+                    override fun asBytes(): ByteArray = copy
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Core Foundation immutable byte buffer.
+ */
+public class CFData internal constructor(
+    private val ref: CFDataRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFDataRef>,
+    CFPropertyListSubClass<CFDataRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFDataRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFDataRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public override fun intoCFPropertyList(): CFPropertyList = transferIntoCFPropertyList(owner)
+
+    public fun clone(): CFData = wrapUnderGetRule(ref)
+
+    public fun bytes(): ByteArray = CfNative.cfDataGetBytes(ref.rawPtr)
+
+    public fun bytePtr(): ConstPtr = ConstPtr(CfNative.cfDataGetBytePtrRaw(ref.rawPtr))
+
+    public fun len(): CFIndex = CfNative.cfDataGetLength(ref.rawPtr)
+
+    public fun isEmpty(): Boolean = len() == 0L
+
+    public fun eq(other: CFData): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFData && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : CFPropertyListClass<CFData, CFDataRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFData::class,
+                this,
+            ) { ptr -> CFData(CFDataRef(ptr.rawAddress), owned = false) }
+            CFPropertyListRegistry.register(CFData::class, this)
+        }
+
+        public override fun typeId(): CFTypeID = CfNative.cfDataGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFDataRef = CFDataRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFDataRef): CFData {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFData(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFDataRef): CFData {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFData(CFDataRef(retained), owned = true)
+        }
+
+        public fun fromBuffer(buffer: ByteArray): CFData {
+            val raw = CfNative.cfDataCreate(buffer)
+            return wrapUnderCreateRule(CFDataRef(raw))
+        }
+
+        public fun <T : CFByteBuffer> fromArc(buffer: CFArc<T>): CFData {
+            val retainedArc = buffer.transferRaw()
+            val rawBytes = retainedArc.value.asBytes()
+            val raw =
+                CfNative.cfDataCreateZeroCopy(rawBytes) {
+                    retainedArc.drop()
+                }
+            return wrapUnderCreateRule(CFDataRef(raw))
+        }
+    }
+}

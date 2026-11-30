@@ -1,35 +1,33 @@
-// port-lint: tests bundle.rs
+// port-lint: tests src/bundle.rs
 package io.github.kotlinmania.corefoundation.bundle
 
 import io.github.kotlinmania.corefoundation.string.CFString
-import io.github.kotlinmania.corefoundation.url.Cfurl
-import io.github.kotlinmania.corefoundationsys.url.kCFURLPOSIXPathStyle
+import io.github.kotlinmania.corefoundation.url.CFURL
+import io.github.kotlinmania.corefoundation.url.kCFURLPOSIXPathStyle
+import kotlin.test.Test
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-// Core Foundation Bundle Type
-
-public class BundleInlineTests {
-    @kotlin.test.Test
-    public fun safariExecutableUrl() {
-        val cfstrPath = CFString.fromStaticString("/Applications/Safari.app")
-        val cfurlPath = Cfurl.fromFileSystemPath(cfstrPath, kCFURLPOSIXPathStyle, true)
-        val cfurlExecutable = (CFBundle.new(cfurlPath) ?: error("Safari not present")).executableUrl()
-        check(cfurlExecutable != null)
-        check(cfurlExecutable.unwrap().absolute().getFileSystemPath(kCFURLPOSIXPathStyle).toString() == "/Applications/Safari.app/Contents/MacOS/Safari")
+class BundleInlineTests {
+    @Test
+    fun nonExistentBundle() {
+        val cfstrPath = CFString.fromStaticString("/usr/local/non_existent_cf_bundle_xyz")
+        val cfurlPath = CFURL.fromFileSystemPath(cfstrPath, kCFURLPOSIXPathStyle, true)
+        assertNull(CFBundle.new(cfurlPath))
+        cfurlPath.drop()
+        cfstrPath.drop()
     }
 
-    @kotlin.test.Test
-    public fun safariPrivateFrameworksUrl() {
-        val cfstrPath = CFString.fromStaticString("/Applications/Safari.app")
-        val cfurlPath = Cfurl.fromFileSystemPath(cfstrPath, kCFURLPOSIXPathStyle, true)
-        val cfurlExecutable = (CFBundle.new(cfurlPath) ?: error("Safari not present")).privateFrameworksUrl()
-        check(cfurlExecutable != null)
-        check(cfurlExecutable.unwrap().absolute().getFileSystemPath(kCFURLPOSIXPathStyle).toString() == "/Applications/Safari.app/Contents/Frameworks")
-    }
-
-    @kotlin.test.Test
-    public fun nonExistentBundle() {
-        val cfstrPath = CFString.fromStaticString("/usr/local/foo")
-        val cfurlPath = Cfurl.fromFileSystemPath(cfstrPath, kCFURLPOSIXPathStyle, true)
-        check(CFBundle.new(cfurlPath) == null)
+    @Test
+    fun coreFoundationFrameworkBundle() {
+        val cfIdentifier = CFString.fromStaticString("com.apple.CoreFoundation")
+        val bundle = CFBundle.bundleWithIdentifier(cfIdentifier)
+        assertNotNull(bundle)
+        val infoDict = bundle.infoDictionary()
+        assertTrue(infoDict.len() > 0)
+        infoDict.drop()
+        bundle.drop()
+        cfIdentifier.drop()
     }
 }

@@ -1,155 +1,190 @@
-// port-lint: source string.rs
+// port-lint: source src/string.rs
 package io.github.kotlinmania.corefoundation.string
 
-import io.github.kotlinmania.corefoundation.CFRelease
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
 import io.github.kotlinmania.corefoundation.ConcreteCFType
-import io.github.kotlinmania.corefoundation.base.TCFType
-import io.github.kotlinmania.corefoundation.base.ToVoid
-import io.github.kotlinmania.corefoundation.base.toVoid
-import io.github.kotlinmania.corefoundationsys.base.Boolean
-import io.github.kotlinmania.corefoundationsys.base.CFIndex
-import io.github.kotlinmania.corefoundationsys.base.CFRange
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorNull
-import io.github.kotlinmania.rustlang.alloc.borrow.Cow
-import io.github.kotlinmania.rustlang.core.ffi.cstr.CStr
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFIndex
+import io.github.kotlinmania.corefoundation.base.CFOptionFlags
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.CFTypeID
+import io.github.kotlinmania.corefoundation.base.CFTypeRef
+import io.github.kotlinmania.corefoundation.base.TCFTypeRef
+import io.github.kotlinmania.corefoundation.internal.CfNative
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListClass
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListSubClass
+import io.github.kotlinmania.corefoundation.propertylist.transferIntoCFPropertyList
+import io.github.kotlinmania.corefoundation.transferIntoCFType
+import io.github.kotlinmania.corefoundationsys.base.CFComparisonResult
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.isNull
-import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.str.asPtr
 
-// Immutable strings.
+public typealias CFStringEncoding = UInt
 
-public typealias Ref = CFStringRef
+public val kCFStringEncodingMacRoman: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingMacRoman
+public val kCFStringEncodingWindowsLatin1: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingWindowsLatin1
+public val kCFStringEncodingISOLatin1: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingISOLatin1
+public val kCFStringEncodingNextStepLatin: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingNextStepLatin
+public val kCFStringEncodingASCII: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingASCII
+public val kCFStringEncodingUnicode: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUnicode
+public val kCFStringEncodingUTF8: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUTF8
+public val kCFStringEncodingNonLossyASCII: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingNonLossyASCII
+public val kCFStringEncodingUTF16: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUTF16
+public val kCFStringEncodingUTF16BE: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUTF16BE
+public val kCFStringEncodingUTF16LE: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUTF16LE
+public val kCFStringEncodingUTF32: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUTF32
+public val kCFStringEncodingUTF32BE: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUTF32BE
+public val kCFStringEncodingUTF32LE: CFStringEncoding =
+    io.github.kotlinmania.corefoundationsys.string.kCFStringEncodingUTF32LE
 
-/**
- * An immutable string in one of a variety of encodings.
- */
-public open class CFString(
-    public var value: CFStringRef,
-) : TCFType<CFString, CFStringRef>, ToVoid<CFString>, ConcreteCFType<CFString, Any>, FromStr<Unit>, AutoCloseable {
-    public var field0: CFStringRef
-        get() = value
-        set(v) {
-            value = v
-        }
+public class CFStringRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
 
-    override fun close() {
-        this.drop()
-    }
+    override fun hashCode(): Int = rawPtr.hashCode()
 
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    public override fun asConcreteTypeRef(): CFStringRef = this.value
-
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
-
-    public open fun clone(): CFString = CFString.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: CFString): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFString(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun fmt(fmt: StringBuilder) {
-        fmt.append(Cow.from(this))
-    }
-
-    public open fun fmtDebug(f: StringBuilder) {
-        f.append("\"${this}\"")
-    }
-
-    /**
-     * Returns the number of characters in the string.
-     */
-    public open fun charLen(): CFIndex = CFStringGetLength(this.value)
-
-    public open fun eq(other: String): Boolean =
-        run {
-            val temp = CFStringCreateWithBytesNoCopy(kCFAllocatorDefault, other.asPtr(), other.length.toCfindex(), kCFStringEncodingUTF8, ((false as Any?) as Boolean), kCFAllocatorNull)
-            this.eq(CFString.wrapUnderCreateRule(temp))
-        }
-
-    public open fun eqString(other: String): Boolean = this.eq(other)
+    override fun toString(): String = "CFStringRef(0x${rawPtr.toULong().toString(16)})"
 
     public companion object {
-        public fun wrapUnderGetRule(reference: CFStringRef): CFString {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFStringRef)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
+        public val NULL: CFStringRef = CFStringRef(0L)
 
-        public fun wrapUnderCreateRule(reference: CFStringRef): CFString {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFString(reference)
-        }
-
-        public fun typeId(): CFTypeID = CFStringGetTypeID()
-
-        /**
-         * See also [CFString.new] for a variant of this which does not return a `Result`.
-         */
-        public fun fromStr(string: String): Result<CFString, Unit> = Result.Ok<CFString, Unit>(CFString.new(string))
-
-        public fun from(string: String): CFString = CFString.new(string)
-
-        /**
-         * Creates a new `CFString` instance from a Rust string.
-         */
-        public fun new(string: String): CFString =
-            run {
-                val stringRef = CFStringCreateWithBytes(kCFAllocatorDefault, string.asPtr(), string.length.toCfindex(), kCFStringEncodingUTF8, ((false as Any?) as Boolean))
-                CFString.wrapUnderCreateRule(stringRef)
-            }
-
-        /**
-         * Like `CFString.new`, but references a string that can be used as a backing store
-         * by virtue of being statically allocated.
-         */
-        public fun fromStaticString(string: String): CFString =
-            run {
-                val stringRef = CFStringCreateWithBytesNoCopy(kCFAllocatorDefault, string.asPtr(), string.length.toCfindex(), kCFStringEncodingUTF8, ((false as Any?) as Boolean), kCFAllocatorNull)
-                TCFType.wrapUnderCreateRule(stringRef)
-            }
+        public fun fromVoidPtr(ptr: ConstPtr): CFStringRef = CFStringRef(ptr.rawAddress)
     }
 }
 
-public fun CFStringRef.toVoid(): ConstPtr = this.asVoidPtr()
+public fun CFStringGetTypeID(): CFTypeID = CfNative.cfStringGetTypeID()
 
-public fun String.Companion.from(cfStr: CFString): String =
-    run {
-        // Do this without allocating if we can get away with it
-        val cString = CFStringGetCStringPtr(cfStr.value, kCFStringEncodingUTF8)
-        if (!cString.isNull()) {
-            val cStr = CStr.fromPtr(cString)
-            String.fromUtf8Unchecked(cStr.toBytes())
-        } else {
-            val charLen = cfStr.charLen()
-            // First, ask how big the buffer ought to be.
-            val bytesRequired: CFIndex = 0
-            CFStringGetBytes(cfStr.value, CFRange(location = 0, length = charLen), kCFStringEncodingUTF8, 0, ((false as Any?) as Boolean), MutPtr(0L), 0, bytesRequired)
-            // Then, allocate the buffer and actually copy.
-            val buffer = MutableList(bytesRequired.toInt()) { 0u.toUByte() }
-            val bytesUsed: CFIndex = 0
-            val charsWritten = CFStringGetBytes(cfStr.value, CFRange(location = 0, length = charLen), kCFStringEncodingUTF8, 0, ((false as Any?) as Boolean), buffer.asMutPtr(), buffer.size.toCfindex(), bytesUsed)
-            check(charsWritten == charLen)
-            // This is dangerous; we over-allocate and null-terminate the string (during
-            // initialization).
-            check(bytesUsed == buffer.size.toCfindex())
-            String.fromUtf8Unchecked(buffer)
+public class CFStringFromStrResult(
+    public val value: CFString,
+) {
+    public val isOk: Boolean
+        get() = true
+
+    public fun unwrap(): CFString = value
+}
+
+/**
+ * An immutable Core Foundation string in one of a variety of encodings.
+ */
+public class CFString internal constructor(
+    private val ref: CFStringRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFStringRef>,
+    CFPropertyListSubClass<CFStringRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFStringRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFStringRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public override fun intoCFPropertyList(): io.github.kotlinmania.corefoundation.propertylist.CFPropertyList =
+        transferIntoCFPropertyList(owner)
+
+    public fun clone(): CFString = wrapUnderGetRule(ref)
+
+    public fun charLen(): CFIndex = CfNative.cfStringGetLength(ref.rawPtr)
+
+    public fun compare(other: CFString, options: CFOptionFlags = 0uL): CFComparisonResult {
+        val raw = CfNative.cfStringCompare(ref.rawPtr, other.ref.rawPtr, options)
+        return when {
+            raw < 0L -> CFComparisonResult.LessThan
+            raw > 0L -> CFComparisonResult.GreaterThan
+            else -> CFComparisonResult.EqualTo
         }
     }
 
-public fun String.eq(other: CFString): Boolean = other.eq(this)
+    public fun eq(other: CFString): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
 
-public fun String.eqCFString(other: CFString): Boolean = other.eq(this)
+    public fun eq(other: String): Boolean {
+        val temp = new(other)
+        val same = eq(temp)
+        temp.drop()
+        return same
+    }
+
+    public fun debugString(): String = "\"${toString()}\""
+
+    override fun equals(other: Any?): Boolean =
+        when (other) {
+            is CFString -> CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+            else -> false
+        }
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = CfNative.cfStringToKotlinString(ref.rawPtr)
+
+    public fun intoString(): String = toString()
+
+    public companion object : CFPropertyListClass<CFString, CFStringRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFString::class,
+                this,
+            ) { ptr -> CFString(CFStringRef(ptr.rawAddress), owned = false) }
+            io.github.kotlinmania.corefoundation.propertylist.CFPropertyListRegistry.register(
+                CFString::class,
+                this,
+            )
+        }
+
+        public override fun typeId(): CFTypeID = CfNative.cfStringGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFStringRef = CFStringRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFStringRef): CFString {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFString(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFStringRef): CFString {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFString(CFStringRef(retained), owned = true)
+        }
+
+        public fun new(string: String): CFString {
+            val bytes = string.encodeToByteArray()
+            val raw = CfNative.cfStringCreateWithBytes(bytes, kCFStringEncodingUTF8, false)
+            return wrapUnderCreateRule(CFStringRef(raw))
+        }
+
+        public fun fromStaticString(string: String): CFString = new(string)
+
+        public fun from(string: String): CFString = new(string)
+
+        public fun fromStr(string: String): CFStringFromStrResult = CFStringFromStrResult(new(string))
+
+        internal fun borrowFromVoid(ptr: ConstPtr): CFString = CFString(CFStringRef(ptr.rawAddress), owned = false)
+    }
+}
+
+public fun String.toCFString(): CFString = CFString.new(this)
+
+public fun String.eq(other: CFString): Boolean = other.eq(this)

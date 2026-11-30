@@ -1,167 +1,259 @@
-// port-lint: source array.rs
+// port-lint: source src/array.rs
 package io.github.kotlinmania.corefoundation.array
 
-import io.github.kotlinmania.corefoundation.CFRange
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.base.FromVoid
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
+import io.github.kotlinmania.corefoundation.ConcreteCFType
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFIndex
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.CFTypeID
+import io.github.kotlinmania.corefoundation.base.CFTypeRef
 import io.github.kotlinmania.corefoundation.base.ItemRef
 import io.github.kotlinmania.corefoundation.base.TCFType
-import io.github.kotlinmania.corefoundation.base.ToVoid
-import io.github.kotlinmania.corefoundation.base.toVoid
-import io.github.kotlinmania.corefoundationsys.base.CFIndex
-import io.github.kotlinmania.corefoundationsys.base.CFRelease
-import io.github.kotlinmania.corefoundationsys.base.CFTypeRef
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
-import io.github.kotlinmania.rustlang.core.mem.forget
+import io.github.kotlinmania.corefoundation.base.TCFTypeRef
+import io.github.kotlinmania.corefoundation.implCftypeDescription
+import io.github.kotlinmania.corefoundation.internal.CfNative
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyList
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListClass
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListRegistry
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListSubClass
+import io.github.kotlinmania.corefoundation.propertylist.transferIntoCFPropertyList
+import io.github.kotlinmania.corefoundation.transferIntoCFType
+import io.github.kotlinmania.corefoundationsys.base.CFRange
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.constptr.len
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.len
-import io.github.kotlinmania.rustlang.core.slice.asMutPtr
-import io.github.kotlinmania.rustlang.core.slice.asPtr
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
 
-// Heterogeneous immutable arrays.
+public class CFArrayRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
 
-public typealias Ref = CFArrayRef
+    override fun hashCode(): Int = rawPtr.hashCode()
+
+    override fun toString(): String = "CFArrayRef(0x${rawPtr.toULong().toString(16)})"
+
+    public companion object {
+        public val NULL: CFArrayRef = CFArrayRef(0L)
+
+        public fun fromVoidPtr(ptr: ConstPtr): CFArrayRef = CFArrayRef(ptr.rawAddress)
+    }
+}
+
+public fun CFArrayGetTypeID(): CFTypeID = CfNative.cfArrayGetTypeID()
+
+public typealias UntypedCFArray = CFArray<ConstPtr>
+
+public fun interface CFValueFromVoid<T> {
+    public fun fromVoid(ptr: ConstPtr): T
+}
 
 /**
- * A heterogeneous immutable array.
+ * A heterogeneous immutable Core Foundation array.
  */
-public open class CFArray<T>(
-    public var field0: CFArrayRef,
-    public var field1: Unit,
-) : TCFType<CFArray<T>, CFArrayRef>, ToVoid<CFArray<T>>, AutoCloseable {
-    override fun close() {
-        this.drop()
+public class CFArray<T> internal constructor(
+    private val ref: CFArrayRef,
+    owned: Boolean = true,
+    private val itemConverter: CFValueFromVoid<T>? = null,
+) : ConcreteCFType<CFArrayRef>,
+    CFPropertyListSubClass<CFArrayRef>,
+    Iterable<ItemRef<T>> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFArrayRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
     }
 
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
+    public fun close() {
+        drop()
     }
 
-    public override fun asConcreteTypeRef(): CFArrayRef = this.field0
+    public override fun asConcreteTypeRef(): CFArrayRef = ref
 
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
 
-    public open fun clone(): CFArray<T> = CFArray.wrapUnderGetRule(this.field0)
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
 
-    public open fun eq(other: CFArray<T>): Boolean = this.asCftype().eq(other.asCftype())
+    public override fun intoCFPropertyList(): CFPropertyList = transferIntoCFPropertyList(owner)
 
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFArrayT(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun fmt(f: StringBuilder) {
-        this.asCftype().fmt(f)
+    public fun clone(): CFArray<T> {
+        val retained = CfNative.cfRetain(ref.rawPtr)
+        return CFArray(CFArrayRef(retained), owned = true, itemConverter = itemConverter)
     }
 
-    public open fun toUntyped(): CFArray = CFArray.wrapUnderGetRule(this.field0)
+    public fun toUntyped(): CFArray<ConstPtr> =
+        wrapUnderGetRuleUntyped(ref)
 
-    /**
-     * Returns the same array, but with the type reset to void pointers.
-     * Equal to `toUntyped`, but is faster since it does not increment the retain count.
-     */
-    public open fun intoUntyped(): CFArray {
-        val reference = this.field0
-        forget(this)
-        return CFArray.wrapUnderCreateRule(reference)
+    public fun intoUntyped(): CFArray<ConstPtr> {
+        val raw = ref
+        owner.disarm()
+        return wrapUnderCreateRuleUntyped(raw)
     }
 
-    /**
-     * Iterates over the elements of this `CFArray`.
-     *
-     * Careful; the loop body must wrap the reference properly. Generally, when array elements are
-     * Core Foundation objects (not always true), they need to be wrapped with
-     * `TCFType.wrapUnderGetRule()`.
-     */
-    public open fun iter(): CFArrayIterator<T> = CFArrayIterator(array = this, index = 0, len = this.len())
+    public fun len(): CFIndex = CfNative.cfArrayGetCount(ref.rawPtr)
 
-    public open fun len(): CFIndex = CFArrayGetCount(this.field0)
+    public fun isEmpty(): Boolean = len() == 0L
 
-    /**
-     * Returns `true` if the array contains no elements.
-     */
-    public open fun isEmpty(): Boolean = this.len() == 0
+    public fun getUnchecked(index: CFIndex): ItemRef<T> {
+        val converter =
+            checkNotNull(itemConverter) {
+                "CFArray element converter is not bound; supply a converter or use getAllValues()/toUntyped()"
+            }
+        val rawElem = CfNative.cfArrayGetValueAtIndex(ref.rawPtr, index)
+        return ItemRef(converter.fromVoid(ConstPtr(rawElem)))
+    }
 
-    public open fun getUnchecked(index: CFIndex, fromVoidTFn: (ConstPtr) -> ItemRef<T>): ItemRef<T> = fromVoidTFn(CFArrayGetValueAtIndex(this.field0, index))
+    public fun getUncheckedWith(index: CFIndex, converter: CFValueFromVoid<T>): ItemRef<T> {
+        val rawElem = CfNative.cfArrayGetValueAtIndex(ref.rawPtr, index)
+        return ItemRef(converter.fromVoid(ConstPtr(rawElem)))
+    }
 
-    public open fun get(index: CFIndex, fromVoidTFn: (ConstPtr) -> ItemRef<T>): ItemRef<T>? =
-        if (index < this.len()) {
-            fromVoidTFn(CFArrayGetValueAtIndex(this.field0, index))
+    public fun get(index: CFIndex): ItemRef<T>? =
+        if (index in 0 until len()) {
+            getUnchecked(index)
         } else {
             null
         }
 
-    public open fun getValues(range: CFRange): List<ConstPtr> {
-        val vec = ArrayList<ConstPtr>(range.length.toInt())
-        return run {
-            CFArrayGetValues(this.field0, range, vec.asMutPtr())
-            vec.setLen(range.length.toInt())
-            vec
+    public fun getWith(index: CFIndex, converter: CFValueFromVoid<T>): ItemRef<T>? =
+        if (index in 0 until len()) {
+            getUncheckedWith(index, converter)
+        } else {
+            null
         }
+
+    public fun getValues(range: CFRange): List<ConstPtr> {
+        val raw = CfNative.cfArrayGetValues(ref.rawPtr, range.location.toLong(), range.length.toLong())
+        return List(raw.size) { i -> ConstPtr(raw[i]) }
     }
 
-    public open fun getAllValues(): List<ConstPtr> = this.getValues(CFRange(location = 0, length = this.len()))
+    public fun getAllValues(): List<ConstPtr> {
+        val raw = CfNative.cfArrayGetValues(ref.rawPtr, 0L, len())
+        return List(raw.size) { i -> ConstPtr(raw[i]) }
+    }
 
-    public companion object {
-        public fun <T> wrapUnderGetRule(reference: CFArrayRef): CFArray<T> {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFArrayRef)
-            return TCFType.wrapUnderCreateRule(reference1)
+    public fun iter(): CFArrayIterator<T> = CFArrayIterator(this, 0L, len())
+
+    public override fun iterator(): Iterator<ItemRef<T>> = iter()
+
+    public fun eq(other: CFArray<*>): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFArray<*> && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : CFPropertyListClass<CFArray<ConstPtr>, CFArrayRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFArray::class,
+                this,
+            ) { ptr -> CFArray<ConstPtr>(CFArrayRef(ptr.rawAddress), owned = false, itemConverter = { it }) }
+            CFPropertyListRegistry.register(CFArray::class, this)
         }
 
-        public fun <T> wrapUnderCreateRule(reference: CFArrayRef): CFArray<T> {
+        public override fun typeId(): CFTypeID = CfNative.cfArrayGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFArrayRef = CFArrayRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFArrayRef): CFArray<ConstPtr> =
+            wrapUnderCreateRuleUntyped(reference)
+
+        public override fun wrapUnderGetRule(reference: CFArrayRef): CFArray<ConstPtr> =
+            wrapUnderGetRuleUntyped(reference)
+
+        public fun wrapUnderCreateRuleUntyped(reference: CFArrayRef): CFArray<ConstPtr> {
             check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFArray(reference, Unit)
+            return CFArray(reference, owned = true, itemConverter = { it })
         }
 
-        public fun <T> typeId(): CFTypeID = CFArrayGetTypeID()
+        public fun wrapUnderGetRuleUntyped(reference: CFArrayRef): CFArray<ConstPtr> {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFArray(CFArrayRef(retained), owned = true, itemConverter = { it })
+        }
 
-        /**
-         * Creates a new `CFArray` with the given elements, which must implement `Copy`.
-         */
-        public fun <T> fromCopyable(elems: List<T>): CFArray<T> =
-            run {
-                val arrayRef = CFArrayCreate(kCFAllocatorDefault, (elems.asPtr()).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, elems.size.toCfindex(), ConstPtr(0L))
-                TCFType.wrapUnderCreateRule(arrayRef)
-            }
+        public fun <T> wrapUnderCreateRuleTyped(
+            reference: CFArrayRef,
+            converter: CFValueFromVoid<T>? = null,
+        ): CFArray<T> {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFArray(reference, owned = true, itemConverter = converter)
+        }
 
-        /**
-         * Creates a new `CFArray` with the given elements, which must be `CFType` objects.
-         */
-        public fun <Ref, T> fromCftypes(elems: List<T>): CFArray<T> where T : TCFType<T, Ref> =
-            run {
-                val elems1: List<CFTypeRef> = elems.map({ elem -> elem.asCftypeRef() }).toMutableList()
-                val arrayRef = CFArrayCreate(kCFAllocatorDefault, elems1.asPtr(), elems1.size.toCfindex(), kCFTypeArrayCallBacks)
-                TCFType.wrapUnderCreateRule(arrayRef)
-            }
+        public fun <T> wrapUnderGetRuleTyped(
+            reference: CFArrayRef,
+            converter: CFValueFromVoid<T>? = null,
+        ): CFArray<T> {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFArray(CFArrayRef(retained), owned = true, itemConverter = converter)
+        }
+
+        public fun fromCFTypeList(elems: List<CFType>): CFArray<CFType> {
+            val rawPtrs = LongArray(elems.size) { i -> elems[i].asCftypeRef().rawPtr }
+            val raw = CfNative.cfArrayCreateCFTypes(rawPtrs)
+            return CFArray(CFArrayRef(raw), owned = true, itemConverter = { ptr -> CFType.borrowFromVoid(ptr) })
+        }
+
+        public fun <T : TCFType<*>> fromCftypesWith(
+            elems: List<T>,
+            converter: CFValueFromVoid<T>,
+        ): CFArray<T> {
+            val rawPtrs = LongArray(elems.size) { i -> elems[i].asCftypeRef().rawPtr }
+            val raw = CfNative.cfArrayCreateCFTypes(rawPtrs)
+            return CFArray(CFArrayRef(raw), owned = true, itemConverter = converter)
+        }
+
+        public inline fun <reified T : TCFType<*>> fromCftypes(elems: List<T>): CFArray<T> {
+            val entry =
+                checkNotNull(CFTypeRegistry.entryFor(T::class)) {
+                    "Unregistered TCFType element class: ${T::class}"
+                }
+            return fromCftypesWith(elems) { ptr -> entry.borrow(ptr) as T }
+        }
+
+        public fun fromCopyablePtrs(elems: List<ConstPtr>): CFArray<ConstPtr> {
+            val rawValues = LongArray(elems.size) { i -> elems[i].rawAddress }
+            val raw = CfNative.cfArrayCreateRawValues(rawValues)
+            return CFArray(CFArrayRef(raw), owned = true, itemConverter = { it })
+        }
+
+        public fun fromCopyableU32(elems: List<UInt>): CFArray<UInt> {
+            val rawValues = LongArray(elems.size) { i -> elems[i].toLong() }
+            val raw = CfNative.cfArrayCreateRawValues(rawValues)
+            return CFArray(CFArrayRef(raw), owned = true, itemConverter = { ptr -> ptr.rawAddress.toUInt() })
+        }
     }
 }
 
-public open class CFArrayIterator<T>(
-    public var array: CFArray<T>,
-    public var index: CFIndex,
-    public var len: CFIndex,
-) {
-    public companion object
-}
+public class CFArrayIterator<T>(
+    private val array: CFArray<T>,
+    private var index: CFIndex,
+    private val totalLen: CFIndex,
+) : Iterator<ItemRef<T>> {
+    public override fun hasNext(): Boolean = index < totalLen
 
-public fun <T : FromVoid<T>> CFArrayIterator<T>.next(): ItemRef<T>? =
-    if (this.index >= this.len) {
-        null
-    } else {
-        val value = this.array.getUnchecked(this.index)
-        this.index += 1
-        value
+    public override fun next(): ItemRef<T> {
+        if (index >= totalLen) {
+            throw NoSuchElementException("CFArrayIterator exhausted")
+        }
+        val item = array.getUnchecked(index)
+        index += 1L
+        return item
     }
 
-public fun <T : FromVoid<T>> CFArrayIterator<T>.len(): Int = (this.array.len() - this.index)
+    public fun nextOrNull(): ItemRef<T>? =
+        if (index >= totalLen) {
+            null
+        } else {
+            val item = array.getUnchecked(index)
+            index += 1L
+            item
+        }
 
-public fun <T> CFArrayRef.toVoid(): ConstPtr = this.asVoidPtr()
-
-public fun <T : FromVoid<T>> CFArray<T>.intoIter(): CFArrayIterator<T> = this.iter()
+    public fun len(): Int = (array.len() - index).toInt()
+}

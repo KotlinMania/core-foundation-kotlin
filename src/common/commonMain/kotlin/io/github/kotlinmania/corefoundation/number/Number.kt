@@ -1,155 +1,201 @@
-// port-lint: source number.rs
+// port-lint: source src/number.rs
 package io.github.kotlinmania.corefoundation.number
 
-import io.github.kotlinmania.corefoundation.CFRelease
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
 import io.github.kotlinmania.corefoundation.ConcreteCFType
-import io.github.kotlinmania.corefoundation.base.TCFType
-import io.github.kotlinmania.corefoundation.base.ToVoid
-import io.github.kotlinmania.corefoundation.base.toVoid
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFIndex
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.CFTypeID
+import io.github.kotlinmania.corefoundation.base.CFTypeRef
+import io.github.kotlinmania.corefoundation.base.TCFTypeRef
+import io.github.kotlinmania.corefoundation.base.cfComparisonFromRaw
+import io.github.kotlinmania.corefoundation.implCftypeDescription
+import io.github.kotlinmania.corefoundation.internal.CfNative
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyList
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListClass
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListRegistry
+import io.github.kotlinmania.corefoundation.propertylist.CFPropertyListSubClass
+import io.github.kotlinmania.corefoundation.propertylist.transferIntoCFPropertyList
+import io.github.kotlinmania.corefoundation.transferIntoCFType
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
-import io.github.kotlinmania.rustlang.core.mem.AddressableLocal
-import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.isNull
-import io.github.kotlinmania.rustlang.core.result.Result
 
-// Immutable numbers.
+public typealias CFNumberType = CFIndex
 
-public typealias Ref = CFNumberRef
+public val kCFNumberSInt8Type: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt8Type
+        .toLong()
+public val kCFNumberSInt16Type: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt16Type
+        .toLong()
+public val kCFNumberSInt32Type: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt32Type
+        .toLong()
+public val kCFNumberSInt64Type: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberSInt64Type
+        .toLong()
+public val kCFNumberFloat32Type: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberFloat32Type
+        .toLong()
+public val kCFNumberFloat64Type: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberFloat64Type
+        .toLong()
+public val kCFNumberCharType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberCharType
+        .toLong()
+public val kCFNumberShortType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberShortType
+        .toLong()
+public val kCFNumberIntType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberIntType
+        .toLong()
+public val kCFNumberLongType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberLongType
+        .toLong()
+public val kCFNumberLongLongType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberLongLongType
+        .toLong()
+public val kCFNumberFloatType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberFloatType
+        .toLong()
+public val kCFNumberDoubleType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberDoubleType
+        .toLong()
+public val kCFNumberCFIndexType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberCFIndexType
+        .toLong()
+public val kCFNumberNSIntegerType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberNSIntegerType
+        .toLong()
+public val kCFNumberCGFloatType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberCGFloatType
+        .toLong()
+public val kCFNumberMaxType: CFNumberType =
+    io.github.kotlinmania.corefoundationsys.number.kCFNumberMaxType
+        .toLong()
 
-/**
- * An immutable numeric value.
- */
-public open class CFNumber(
-    public var value: CFNumberRef,
-) : TCFType<CFNumber, CFNumberRef>, ToVoid<CFNumber>, ConcreteCFType<CFNumber, Any>, AutoCloseable {
-    public var field0: CFNumberRef
-        get() = value
-        set(v) {
-            value = v
-        }
+public class CFNumberRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
 
-    override fun close() {
-        this.drop()
-    }
+    override fun hashCode(): Int = rawPtr.hashCode()
 
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    public override fun asConcreteTypeRef(): CFNumberRef = this.value
-
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
-
-    public open fun clone(): CFNumber = CFNumber.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: CFNumber): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFNumber(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun fmt(f: StringBuilder) {
-        this.asCftype().fmt(f)
-    }
-
-    public open fun partialCmp(other: CFNumber): Ordering? = CFNumberCompare(this.asConcreteTypeRef(), other.asConcreteTypeRef(), MutPtr(0L)).into()
-
-    public open fun cmp(other: CFNumber): Ordering = this.partialCmp(other)!!
-
-    public open fun toI32(): Int? =
-        run {
-            val localStorageL30C12 = AddressableLocal(0, PrimitiveLayouts.I32)
-            val value by localStorageL30C12
-            val ok = CFNumberGetValue(this.value, kCFNumberSInt32Type, (MutPtr(localStorageL30C12.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
-            if (ok) {
-                value
-            } else {
-                null
-            }
-        }
-
-    public open fun toI64(): Long? =
-        run {
-            val localStorageL47C12 = AddressableLocal(0L, PrimitiveLayouts.I64)
-            val value by localStorageL47C12
-            val ok = CFNumberGetValue(this.value, kCFNumberSInt64Type, (MutPtr(localStorageL47C12.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
-            if (ok) {
-                value
-            } else {
-                null
-            }
-        }
-
-    public open fun toF32(): Float? =
-        run {
-            val localStorageL64C12 = AddressableLocal(0.0f, PrimitiveLayouts.F32)
-            val value by localStorageL64C12
-            val ok = CFNumberGetValue(this.value, kCFNumberFloat32Type, (MutPtr(localStorageL64C12.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
-            if (ok) {
-                value
-            } else {
-                null
-            }
-        }
-
-    public open fun toF64(): Double? =
-        run {
-            val localStorageL81C12 = AddressableLocal(0.0, PrimitiveLayouts.F64)
-            val value by localStorageL81C12
-            val ok = CFNumberGetValue(this.value, kCFNumberFloat64Type, (MutPtr(localStorageL81C12.asMutPtr().rawAddress)).let { ptrSrc -> MutPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
-            if (ok) {
-                value
-            } else {
-                null
-            }
-        }
+    override fun toString(): String = "CFNumberRef(0x${rawPtr.toULong().toString(16)})"
 
     public companion object {
-        public fun wrapUnderGetRule(reference: CFNumberRef): CFNumber {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFNumberRef)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
+        public val NULL: CFNumberRef = CFNumberRef(0L)
 
-        public fun wrapUnderCreateRule(reference: CFNumberRef): CFNumber {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFNumber(reference)
-        }
-
-        public fun typeId(): CFTypeID = CFNumberGetTypeID()
-
-        public fun from(value: Int): CFNumber =
-            run {
-                val numberRef = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, (ConstPtr(value.toLong())).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
-                TCFType.wrapUnderCreateRule(numberRef)
-            }
-
-        public fun from(value: Long): CFNumber =
-            run {
-                val numberRef = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, (ConstPtr(value.toLong())).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
-                TCFType.wrapUnderCreateRule(numberRef)
-            }
-
-        public fun from(value: Float): CFNumber =
-            run {
-                val numberRef = CFNumberCreate(kCFAllocatorDefault, kCFNumberFloat32Type, (ConstPtr(value.toLong())).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
-                TCFType.wrapUnderCreateRule(numberRef)
-            }
-
-        public fun from(value: Double): CFNumber =
-            run {
-                val numberRef = CFNumberCreate(kCFAllocatorDefault, kCFNumberFloat64Type, (ConstPtr(value.toLong())).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) })
-                TCFType.wrapUnderCreateRule(numberRef)
-            }
+        public fun fromVoidPtr(ptr: ConstPtr): CFNumberRef = CFNumberRef(ptr.rawAddress)
     }
 }
 
-public fun CFNumberRef.toVoid(): ConstPtr = this.asVoidPtr()
+public fun CFNumberGetTypeID(): CFTypeID = CfNative.cfNumberGetTypeID()
+
+/**
+ * An immutable Core Foundation numeric value.
+ */
+public class CFNumber internal constructor(
+    private val ref: CFNumberRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFNumberRef>,
+    CFPropertyListSubClass<CFNumberRef>,
+    Comparable<CFNumber> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFNumberRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFNumberRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public override fun intoCFPropertyList(): CFPropertyList = transferIntoCFPropertyList(owner)
+
+    public fun clone(): CFNumber = wrapUnderGetRule(ref)
+
+    public fun toI32(): Int? = CfNative.cfNumberGetI32(ref.rawPtr)
+
+    public fun toI64(): Long? = CfNative.cfNumberGetI64(ref.rawPtr)
+
+    public fun toF32(): Float? = CfNative.cfNumberGetF32(ref.rawPtr)
+
+    public fun toF64(): Double? = CfNative.cfNumberGetF64(ref.rawPtr)
+
+    public fun partialCmp(other: CFNumber): Ordering = cmp(other)
+
+    public fun cmp(other: CFNumber): Ordering =
+        cfComparisonFromRaw(CfNative.cfNumberCompare(ref.rawPtr, other.ref.rawPtr))
+
+    public override fun compareTo(other: CFNumber): Int =
+        when (cmp(other)) {
+            Ordering.Less -> -1
+            Ordering.Equal -> 0
+            Ordering.Greater -> 1
+        }
+
+    public fun eq(other: CFNumber): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFNumber && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : CFPropertyListClass<CFNumber, CFNumberRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFNumber::class,
+                this,
+            ) { ptr -> CFNumber(CFNumberRef(ptr.rawAddress), owned = false) }
+            CFPropertyListRegistry.register(CFNumber::class, this)
+        }
+
+        public override fun typeId(): CFTypeID = CfNative.cfNumberGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFNumberRef = CFNumberRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFNumberRef): CFNumber {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFNumber(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFNumberRef): CFNumber {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFNumber(CFNumberRef(retained), owned = true)
+        }
+
+        public fun from(value: Int): CFNumber =
+            wrapUnderCreateRule(CFNumberRef(CfNative.cfNumberCreateI32(value)))
+
+        public fun from(value: Long): CFNumber =
+            wrapUnderCreateRule(CFNumberRef(CfNative.cfNumberCreateI64(value)))
+
+        public fun from(value: Float): CFNumber =
+            wrapUnderCreateRule(CFNumberRef(CfNative.cfNumberCreateF32(value)))
+
+        public fun from(value: Double): CFNumber =
+            wrapUnderCreateRule(CFNumberRef(CfNative.cfNumberCreateF64(value)))
+
+        public fun fromI32(value: Int): CFNumber = from(value)
+
+        public fun fromI64(value: Long): CFNumber = from(value)
+
+        public fun fromF32(value: Float): CFNumber = from(value)
+
+        public fun fromF64(value: Double): CFNumber = from(value)
+    }
+}

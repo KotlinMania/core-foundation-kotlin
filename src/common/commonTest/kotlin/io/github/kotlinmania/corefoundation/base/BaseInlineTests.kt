@@ -1,53 +1,71 @@
-// port-lint: tests base.rs
+// port-lint: tests src/base.rs
 package io.github.kotlinmania.corefoundation.base
 
 import io.github.kotlinmania.corefoundation.boolean.CFBoolean
 import io.github.kotlinmania.corefoundation.string.CFString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-public class BaseInlineTests {
-    @kotlin.test.Test
-    public fun cftypeInstanceOf() {
+class BaseInlineTests {
+    @Test
+    fun cftypeInstanceOf() {
         val string = CFString.fromStaticString("foo")
         val cftype = string.asCftype()
-        check(cftype.instanceOf<CFString>())
-        check(!cftype.instanceOf<CFBoolean>())
+
+        assertTrue(cftype.instanceOf<CFString>())
+        assertFalse(cftype.instanceOf<CFBoolean>())
+
+        cftype.drop()
+        string.drop()
     }
 
-    @kotlin.test.Test
-    public fun asCftypeRetainCount() {
+    @Test
+    fun asCftypeRetainCount() {
         val string = CFString.fromStaticString("alongerstring")
-        check(string.retainCount() == 1)
+        assertEquals(1L, string.retainCount())
         val cftype = string.asCftype()
-        check(cftype.retainCount() == 2)
-        (string).let { }
-        check(cftype.retainCount() == 1)
+        assertEquals(2L, cftype.retainCount())
+        string.drop()
+        assertEquals(1L, cftype.retainCount())
+        cftype.drop()
     }
 
-    @kotlin.test.Test
-    public fun intoCftypeRetainCount() {
+    @Test
+    fun intoCftypeRetainCount() {
         val string = CFString.fromStaticString("alongerstring")
-        check(string.retainCount() == 1)
+        assertEquals(1L, string.retainCount())
         val cftype = string.intoCftype()
-        check(cftype.retainCount() == 1)
+        assertEquals(1L, cftype.retainCount())
+        cftype.drop()
     }
 
-    @kotlin.test.Test
-    public fun asCftypeAndDowncast() {
+    @Test
+    fun asCftypeAndDowncast() {
         val string = CFString.fromStaticString("alongerstring")
         val cftype = string.asCftype()
-        val string2 = cftype.downcast<CFString>().unwrap()
-        check(string2.toString() == "alongerstring")
-        check(string.retainCount() == 3)
-        check(cftype.retainCount() == 3)
-        check(string2.retainCount() == 3)
+        val string2 = cftype.downcast<CFString>()!!
+        assertEquals("alongerstring", string2.toString())
+
+        assertEquals(3L, string.retainCount())
+        assertEquals(3L, cftype.retainCount())
+        assertEquals(3L, string2.retainCount())
+        assertNull(cftype.downcast<CFBoolean>())
+
+        string2.drop()
+        cftype.drop()
+        string.drop()
     }
 
-    @kotlin.test.Test
-    public fun intoCftypeAndDowncastInto() {
+    @Test
+    fun intoCftypeAndDowncastInto() {
         val string = CFString.fromStaticString("alongerstring")
         val cftype = string.intoCftype()
-        val string2 = cftype.downcastInto<CFString>().unwrap()
-        check(string2.toString() == "alongerstring")
-        check(string2.retainCount() == 1)
+        val string2 = cftype.downcastInto<CFString>()!!
+        assertEquals("alongerstring", string2.toString())
+        assertEquals(1L, string2.retainCount())
+        string2.drop()
     }
 }

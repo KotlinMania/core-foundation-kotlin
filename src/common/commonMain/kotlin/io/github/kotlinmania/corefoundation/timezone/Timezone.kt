@@ -1,102 +1,123 @@
-// port-lint: source timezone.rs
+// port-lint: source src/timezone.rs
 package io.github.kotlinmania.corefoundation.timezone
 
-import io.github.kotlinmania.corefoundation.CFRelease
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTimeInterval
-import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
 import io.github.kotlinmania.corefoundation.ConcreteCFType
-import io.github.kotlinmania.corefoundation.base.TCFType
-import io.github.kotlinmania.corefoundation.base.ToVoid
-import io.github.kotlinmania.corefoundation.base.toVoid
+import io.github.kotlinmania.corefoundation.ConcreteCFTypeClass
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.CFTypeID
+import io.github.kotlinmania.corefoundation.base.CFTypeRef
+import io.github.kotlinmania.corefoundation.base.TCFTypeRef
 import io.github.kotlinmania.corefoundation.date.CFDate
+import io.github.kotlinmania.corefoundation.date.CFTimeInterval
+import io.github.kotlinmania.corefoundation.implCftypeDescription
+import io.github.kotlinmania.corefoundation.internal.CfNative
 import io.github.kotlinmania.corefoundation.string.CFString
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
+import io.github.kotlinmania.corefoundation.string.CFStringRef
+import io.github.kotlinmania.corefoundation.transferIntoCFType
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
 
-// Core Foundation time zone objects.
+public class CFTimeZoneRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
 
-public typealias Ref = CFTimeZoneRef
+    override fun hashCode(): Int = rawPtr.hashCode()
 
-/**
- * A time zone.
- */
-public open class CFTimeZone(
-    public var value: CFTimeZoneRef,
-) : TCFType<CFTimeZone, CFTimeZoneRef>, ToVoid<CFTimeZone>, ConcreteCFType<CFTimeZone, Any>, AutoCloseable {
-    public var field0: CFTimeZoneRef
-        get() = value
-        set(v) {
-            value = v
-        }
-
-    override fun close() {
-        this.drop()
-    }
-
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    public override fun asConcreteTypeRef(): CFTimeZoneRef = this.value
-
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
-
-    public open fun clone(): CFTimeZone = CFTimeZone.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: CFTimeZone): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFTimeZone(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun fmt(f: StringBuilder) {
-        this.asCftype().fmt(f)
-    }
-
-    public open fun secondsFromGmt(date: CFDate): CFTimeInterval = CFTimeZoneGetSecondsFromGMT(this.value, date.absTime())
-
-    /**
-     * The timezone database ID that identifies the time zone. E.g. `"America/LosAngeles"`or
-     * `"Europe/Paris"`.
-     */
-    public open fun name(): CFString = CFString.wrapUnderGetRule(CFTimeZoneGetName(this.value))
+    override fun toString(): String = "CFTimeZoneRef(0x${rawPtr.toULong().toString(16)})"
 
     public companion object {
-        public fun wrapUnderGetRule(reference: CFTimeZoneRef): CFTimeZone {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFTimeZoneRef)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
+        public val NULL: CFTimeZoneRef = CFTimeZoneRef(0L)
 
-        public fun wrapUnderCreateRule(reference: CFTimeZoneRef): CFTimeZone {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFTimeZone(reference)
-        }
-
-        public fun typeId(): CFTypeID = CFTimeZoneGetTypeID()
-
-        public fun default(): CFTimeZone =
-            run {
-                val tzRef = CFTimeZoneCopyDefault()
-                TCFType.wrapUnderCreateRule(tzRef)
-            }
-
-        public fun new(interval: CFTimeInterval): CFTimeZone =
-            run {
-                val tzRef = CFTimeZoneCreateWithTimeIntervalFromGMT(kCFAllocatorDefault, interval)
-                TCFType.wrapUnderCreateRule(tzRef)
-            }
-
-        public fun system(): CFTimeZone =
-            run {
-                val tzRef = CFTimeZoneCopySystem()
-                TCFType.wrapUnderCreateRule(tzRef)
-            }
+        public fun fromVoidPtr(ptr: ConstPtr): CFTimeZoneRef = CFTimeZoneRef(ptr.rawAddress)
     }
 }
 
-public fun CFTimeZoneRef.toVoid(): ConstPtr = this.asVoidPtr()
+public fun CFTimeZoneGetTypeID(): CFTypeID = CfNative.cfTimeZoneGetTypeID()
+
+/**
+ * Core Foundation time zone wrapper.
+ */
+public class CFTimeZone internal constructor(
+    private val ref: CFTimeZoneRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFTimeZoneRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFTimeZoneRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFTimeZoneRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public fun clone(): CFTimeZone = wrapUnderGetRule(ref)
+
+    public fun secondsFromGmt(date: CFDate): CFTimeInterval =
+        CfNative.cfTimeZoneGetSecondsFromGMT(ref.rawPtr, date.absTime())
+
+    public fun name(): CFString =
+        CFString.wrapUnderGetRule(CFStringRef(CfNative.cfTimeZoneGetName(ref.rawPtr)))
+
+    public fun eq(other: CFTimeZone): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFTimeZone && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : ConcreteCFTypeClass<CFTimeZone, CFTimeZoneRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFTimeZone::class,
+                this,
+            ) { ptr -> CFTimeZone(CFTimeZoneRef(ptr.rawAddress), owned = false) }
+        }
+
+        public override fun typeId(): CFTypeID = CfNative.cfTimeZoneGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFTimeZoneRef = CFTimeZoneRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFTimeZoneRef): CFTimeZone {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFTimeZone(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFTimeZoneRef): CFTimeZone {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFTimeZone(CFTimeZoneRef(retained), owned = true)
+        }
+
+        public fun default(): CFTimeZone =
+            wrapUnderCreateRule(CFTimeZoneRef(CfNative.cfTimeZoneCopyDefault()))
+
+        public fun new(interval: CFTimeInterval): CFTimeZone =
+            wrapUnderCreateRule(CFTimeZoneRef(CfNative.cfTimeZoneCreateWithTimeIntervalFromGMT(interval)))
+
+        public fun fromName(name: CFString, tryAbbrev: Boolean): CFTimeZone? {
+            val raw = CfNative.cfTimeZoneCreateWithName(name.asConcreteTypeRef().rawPtr, tryAbbrev)
+            return if (raw == 0L) null else wrapUnderCreateRule(CFTimeZoneRef(raw))
+        }
+
+        public fun system(): CFTimeZone =
+            wrapUnderCreateRule(CFTimeZoneRef(CfNative.cfTimeZoneCopySystem()))
+
+        public fun resetSystem() {
+            CfNative.cfTimeZoneResetSystem()
+        }
+    }
+}

@@ -1,348 +1,529 @@
-// port-lint: source runloop.rs
+// port-lint: source src/runloop.rs
 package io.github.kotlinmania.corefoundation.runloop
 
-import io.github.kotlinmania.corefoundation.CFAbsoluteTime
-import io.github.kotlinmania.corefoundation.CFRelease
-import io.github.kotlinmania.corefoundation.CFRetain
-import io.github.kotlinmania.corefoundation.CFTimeInterval
-import io.github.kotlinmania.corefoundation.CFTypeID
-import io.github.kotlinmania.corefoundation.CFTypeRef
+import io.github.kotlinmania.corefoundation.CFTypeRegistry
 import io.github.kotlinmania.corefoundation.ConcreteCFType
-import io.github.kotlinmania.corefoundation.base.TCFType
-import io.github.kotlinmania.corefoundation.base.ToVoid
-import io.github.kotlinmania.corefoundation.base.toVoid
+import io.github.kotlinmania.corefoundation.ConcreteCFTypeClass
+import io.github.kotlinmania.corefoundation.TCFTypeOwner
+import io.github.kotlinmania.corefoundation.base.CFIndex
+import io.github.kotlinmania.corefoundation.base.CFOptionFlags
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.CFTypeID
+import io.github.kotlinmania.corefoundation.base.CFTypeRef
+import io.github.kotlinmania.corefoundation.base.TCFTypeRef
+import io.github.kotlinmania.corefoundation.date.CFAbsoluteTime
+import io.github.kotlinmania.corefoundation.date.CFTimeInterval
 import io.github.kotlinmania.corefoundation.filedescriptor.CFFileDescriptor
+import io.github.kotlinmania.corefoundation.implCftypeDescription
+import io.github.kotlinmania.corefoundation.internal.CfNative
 import io.github.kotlinmania.corefoundation.string.CFString
-import io.github.kotlinmania.corefoundationsys.base.CFIndex
-import io.github.kotlinmania.corefoundationsys.base.CFOptionFlags
-import io.github.kotlinmania.corefoundationsys.base.kCFAllocatorDefault
-import io.github.kotlinmania.corefoundationsys.string.CFStringRef
-import io.github.kotlinmania.rustlang.core.mem.constPtrFromRustCast
+import io.github.kotlinmania.corefoundation.string.CFStringRef
+import io.github.kotlinmania.corefoundation.transferIntoCFType
 import io.github.kotlinmania.rustlang.core.ptr.ConstPtr
 import io.github.kotlinmania.rustlang.core.ptr.MutPtr
-import io.github.kotlinmania.rustlang.core.ptr.constptr.isNull
-import io.github.kotlinmania.rustlang.core.ptr.mutptr.isNull
+import io.github.kotlinmania.rustlang.core.time.Duration
 
 public typealias CFRunLoopMode = CFStringRef
+public typealias CFRunLoopActivity = CFOptionFlags
 
-public open class CFRunLoop(
-    public var value: CFRunLoopRef,
-) : TCFType<CFRunLoop, CFRunLoopRef>, ToVoid<CFRunLoop>, ConcreteCFType<CFRunLoop, Any>, AutoCloseable {
-    public var field0: CFRunLoopRef
-        get() = value
-        set(v) {
-            value = v
-        }
+public const val kCFRunLoopEntry: CFRunLoopActivity = 1uL
+public const val kCFRunLoopBeforeTimers: CFRunLoopActivity = 2uL
+public const val kCFRunLoopBeforeSources: CFRunLoopActivity = 4uL
+public const val kCFRunLoopBeforeWaiting: CFRunLoopActivity = 32uL
+public const val kCFRunLoopAfterWaiting: CFRunLoopActivity = 64uL
+public const val kCFRunLoopExit: CFRunLoopActivity = 128uL
+public const val kCFRunLoopAllActivities: CFRunLoopActivity = 0x0FFFFFFFuL
 
-    override fun close() {
-        this.drop()
-    }
+public val kCFRunLoopDefaultMode: CFRunLoopMode
+    get() = CFStringRef(CfNative.cfRunLoopDefaultModePtr())
 
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
+public val kCFRunLoopCommonModes: CFRunLoopMode
+    get() = CFStringRef(CfNative.cfRunLoopCommonModesPtr())
 
-    public override fun asConcreteTypeRef(): CFRunLoopRef = this.value
+public class CFRunLoopRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
 
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
+    override fun hashCode(): Int = rawPtr.hashCode()
 
-    public open fun clone(): CFRunLoop = CFRunLoop.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: CFRunLoop): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFRunLoop(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun fmt(f: StringBuilder) {
-        this.asCftype().fmt(f)
-    }
-
-    // https://github.com/servo/core-foundation-rs/issues/550
-
-    public open fun stop() {
-        run {
-            CFRunLoopStop(this.value)
-        }
-    }
-
-    public open fun currentMode(): String? {
-        return run {
-            val stringRef = CFRunLoopCopyCurrentMode(this.value)
-            if (stringRef.isNull()) {
-                return null
-            }
-            val cfString: CFString = TCFType.wrapUnderCreateRule(stringRef)
-            cfString.toString()
-        }
-    }
-
-    public open fun containsTimer(timer: CFRunLoopTimer, mode: CFRunLoopMode): Boolean = CFRunLoopContainsTimer(this.value, timer.value, mode) != 0
-
-    public open fun addTimer(timer: CFRunLoopTimer, mode: CFRunLoopMode) {
-        run {
-            CFRunLoopAddTimer(this.value, timer.value, mode)
-        }
-    }
-
-    public open fun removeTimer(timer: CFRunLoopTimer, mode: CFRunLoopMode) {
-        run {
-            CFRunLoopRemoveTimer(this.value, timer.value, mode)
-        }
-    }
-
-    public open fun containsSource(source: CFRunLoopSource, mode: CFRunLoopMode): Boolean = CFRunLoopContainsSource(this.value, source.value, mode) != 0
-
-    public open fun addSource(source: CFRunLoopSource, mode: CFRunLoopMode) {
-        run {
-            CFRunLoopAddSource(this.value, source.value, mode)
-        }
-    }
-
-    public open fun removeSource(source: CFRunLoopSource, mode: CFRunLoopMode) {
-        run {
-            CFRunLoopRemoveSource(this.value, source.value, mode)
-        }
-    }
-
-    public open fun containsObserver(observer: CFRunLoopObserver, mode: CFRunLoopMode): Boolean = CFRunLoopContainsObserver(this.value, observer.value, mode) != 0
-
-    public open fun addObserver(observer: CFRunLoopObserver, mode: CFRunLoopMode) {
-        run {
-            CFRunLoopAddObserver(this.value, observer.value, mode)
-        }
-    }
-
-    public open fun removeObserver(observer: CFRunLoopObserver, mode: CFRunLoopMode) {
-        run {
-            CFRunLoopRemoveObserver(this.value, observer.value, mode)
-        }
-    }
+    override fun toString(): String = "CFRunLoopRef(0x${rawPtr.toULong().toString(16)})"
 
     public companion object {
-        public fun wrapUnderGetRule(reference: CFRunLoopRef): CFRunLoop {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFRunLoopRef)
-            return TCFType.wrapUnderCreateRule(reference1)
+        public val NULL: CFRunLoopRef = CFRunLoopRef(0L)
+
+        public fun fromVoidPtr(ptr: ConstPtr): CFRunLoopRef = CFRunLoopRef(ptr.rawAddress)
+    }
+}
+
+public class CFRunLoopTimerRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
+
+    override fun hashCode(): Int = rawPtr.hashCode()
+
+    override fun toString(): String = "CFRunLoopTimerRef(0x${rawPtr.toULong().toString(16)})"
+
+    public companion object {
+        public val NULL: CFRunLoopTimerRef = CFRunLoopTimerRef(0L)
+
+        public fun fromVoidPtr(ptr: ConstPtr): CFRunLoopTimerRef = CFRunLoopTimerRef(ptr.rawAddress)
+    }
+}
+
+public class CFRunLoopSourceRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
+
+    override fun hashCode(): Int = rawPtr.hashCode()
+
+    override fun toString(): String = "CFRunLoopSourceRef(0x${rawPtr.toULong().toString(16)})"
+
+    public companion object {
+        public val NULL: CFRunLoopSourceRef = CFRunLoopSourceRef(0L)
+
+        public fun fromVoidPtr(ptr: ConstPtr): CFRunLoopSourceRef = CFRunLoopSourceRef(ptr.rawAddress)
+    }
+}
+
+public class CFRunLoopObserverRef(
+    public override val rawPtr: Long,
+) : TCFTypeRef {
+    override fun equals(other: Any?): Boolean = other is TCFTypeRef && rawPtr == other.rawPtr
+
+    override fun hashCode(): Int = rawPtr.hashCode()
+
+    override fun toString(): String = "CFRunLoopObserverRef(0x${rawPtr.toULong().toString(16)})"
+
+    public companion object {
+        public val NULL: CFRunLoopObserverRef = CFRunLoopObserverRef(0L)
+
+        public fun fromVoidPtr(ptr: ConstPtr): CFRunLoopObserverRef = CFRunLoopObserverRef(ptr.rawAddress)
+    }
+}
+
+public fun CFRunLoopGetTypeID(): CFTypeID = CfNative.cfRunLoopGetTypeID()
+
+public fun CFRunLoopTimerGetTypeID(): CFTypeID = CfNative.cfRunLoopTimerGetTypeID()
+
+public fun CFRunLoopSourceGetTypeID(): CFTypeID = CfNative.cfRunLoopSourceGetTypeID()
+
+public fun CFRunLoopObserverGetTypeID(): CFTypeID = CfNative.cfRunLoopObserverGetTypeID()
+
+public enum class CFRunLoopRunResult(
+    public val rawCode: Int,
+) {
+    Finished(1),
+    Stopped(2),
+    TimedOut(3),
+    HandledSource(4),
+}
+
+public fun interface CFRunLoopTimerCallBack {
+    public fun invoke(timer: CFRunLoopTimerRef, info: MutPtr)
+}
+
+public class CFRunLoopTimerContext(
+    public val version: CFIndex = 0L,
+    public val info: MutPtr = MutPtr(0L),
+)
+
+public fun interface CFRunLoopObserverCallBack {
+    public fun invoke(observer: CFRunLoopObserverRef, activity: CFRunLoopActivity, info: MutPtr)
+}
+
+public class CFRunLoopObserverContext(
+    public val version: CFIndex = 0L,
+    public val info: MutPtr = MutPtr(0L),
+)
+
+/**
+ * Core Foundation run loop wrapper.
+ */
+public class CFRunLoop internal constructor(
+    private val ref: CFRunLoopRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFRunLoopRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFRunLoopRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFRunLoopRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public fun clone(): CFRunLoop = wrapUnderGetRule(ref)
+
+    public fun stop() {
+        CfNative.cfRunLoopStop(ref.rawPtr)
+    }
+
+    public fun wakeUp() {
+        CfNative.cfRunLoopWakeUp(ref.rawPtr)
+    }
+
+    public fun currentMode(): String? {
+        val raw = CfNative.cfRunLoopCopyCurrentMode(ref.rawPtr)
+        if (raw == 0L) return null
+        val cfStr = CFString.wrapUnderCreateRule(CFStringRef(raw))
+        val text = cfStr.toString()
+        cfStr.drop()
+        return text
+    }
+
+    public fun containsTimer(timer: CFRunLoopTimer, mode: CFRunLoopMode): Boolean =
+        CfNative.cfRunLoopContainsTimer(ref.rawPtr, timer.asConcreteTypeRef().rawPtr, mode.rawPtr)
+
+    public fun addTimer(timer: CFRunLoopTimer, mode: CFRunLoopMode) {
+        CfNative.cfRunLoopAddTimer(ref.rawPtr, timer.asConcreteTypeRef().rawPtr, mode.rawPtr)
+    }
+
+    public fun removeTimer(timer: CFRunLoopTimer, mode: CFRunLoopMode) {
+        CfNative.cfRunLoopRemoveTimer(ref.rawPtr, timer.asConcreteTypeRef().rawPtr, mode.rawPtr)
+    }
+
+    public fun containsSource(source: CFRunLoopSource, mode: CFRunLoopMode): Boolean =
+        CfNative.cfRunLoopContainsSource(ref.rawPtr, source.asConcreteTypeRef().rawPtr, mode.rawPtr)
+
+    public fun addSource(source: CFRunLoopSource, mode: CFRunLoopMode) {
+        CfNative.cfRunLoopAddSource(ref.rawPtr, source.asConcreteTypeRef().rawPtr, mode.rawPtr)
+    }
+
+    public fun removeSource(source: CFRunLoopSource, mode: CFRunLoopMode) {
+        CfNative.cfRunLoopRemoveSource(ref.rawPtr, source.asConcreteTypeRef().rawPtr, mode.rawPtr)
+    }
+
+    public fun containsObserver(observer: CFRunLoopObserver, mode: CFRunLoopMode): Boolean =
+        CfNative.cfRunLoopContainsObserver(ref.rawPtr, observer.asConcreteTypeRef().rawPtr, mode.rawPtr)
+
+    public fun addObserver(observer: CFRunLoopObserver, mode: CFRunLoopMode) {
+        CfNative.cfRunLoopAddObserver(ref.rawPtr, observer.asConcreteTypeRef().rawPtr, mode.rawPtr)
+    }
+
+    public fun removeObserver(observer: CFRunLoopObserver, mode: CFRunLoopMode) {
+        CfNative.cfRunLoopRemoveObserver(ref.rawPtr, observer.asConcreteTypeRef().rawPtr, mode.rawPtr)
+    }
+
+    public fun eq(other: CFRunLoop): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFRunLoop && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : ConcreteCFTypeClass<CFRunLoop, CFRunLoopRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFRunLoop::class,
+                this,
+            ) { ptr -> CFRunLoop(CFRunLoopRef(ptr.rawAddress), owned = false) }
         }
 
-        public fun wrapUnderCreateRule(reference: CFRunLoopRef): CFRunLoop {
+        public override fun typeId(): CFTypeID = CfNative.cfRunLoopGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFRunLoopRef = CFRunLoopRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFRunLoopRef): CFRunLoop {
             check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFRunLoop(reference)
+            return CFRunLoop(reference, owned = true)
         }
 
-        public fun typeId(): CFTypeID = CFRunLoopGetTypeID()
+        public override fun wrapUnderGetRule(reference: CFRunLoopRef): CFRunLoop {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFRunLoop(CFRunLoopRef(retained), owned = true)
+        }
 
         public fun getCurrent(): CFRunLoop =
-            run {
-                val runLoopRef = CFRunLoopGetCurrent()
-                TCFType.wrapUnderGetRule(runLoopRef)
-            }
+            wrapUnderGetRule(CFRunLoopRef(CfNative.cfRunLoopGetCurrent()))
 
         public fun getMain(): CFRunLoop =
-            run {
-                val runLoopRef = CFRunLoopGetMain()
-                TCFType.wrapUnderGetRule(runLoopRef)
-            }
+            wrapUnderGetRule(CFRunLoopRef(CfNative.cfRunLoopGetMain()))
 
         public fun runCurrent() {
-            run {
-                CFRunLoopRun()
-            }
+            CfNative.cfRunLoopRun()
         }
 
-        public fun runInMode(mode: CFStringRef, duration: Duration, returnAfterSourceHandled: Boolean): CFRunLoopRunResult {
-            val seconds = duration.asSecsF64()
-            val returnAfterSourceHandled1 =
-                if (returnAfterSourceHandled) {
-                    1
-                } else {
-                    0
-                }
-            return when (CFRunLoopRunInMode(mode, seconds, returnAfterSourceHandled1)) {
+        public fun runInModeSeconds(
+            mode: CFRunLoopMode,
+            seconds: CFTimeInterval,
+            returnAfterSourceHandled: Boolean,
+        ): CFRunLoopRunResult =
+            when (CfNative.cfRunLoopRunInMode(mode.rawPtr, seconds, returnAfterSourceHandled)) {
                 2 -> CFRunLoopRunResult.Stopped
                 3 -> CFRunLoopRunResult.TimedOut
                 4 -> CFRunLoopRunResult.HandledSource
                 else -> CFRunLoopRunResult.Finished
             }
+
+        public fun runInMode(
+            mode: CFRunLoopMode,
+            duration: Duration,
+            returnAfterSourceHandled: Boolean,
+        ): CFRunLoopRunResult = runInModeSeconds(mode, duration.asSecsF64(), returnAfterSourceHandled)
+    }
+}
+
+public class CFRunLoopTimer internal constructor(
+    private val ref: CFRunLoopTimerRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFRunLoopTimerRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
+
+    public val value: CFRunLoopTimerRef
+        get() = ref
+
+    public fun drop() {
+        owner.releaseNow()
+    }
+
+    public fun close() {
+        drop()
+    }
+
+    public override fun asConcreteTypeRef(): CFRunLoopTimerRef = ref
+
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
+
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
+
+    public fun clone(): CFRunLoopTimer = wrapUnderGetRule(ref)
+
+    public fun invalidate() {
+        CfNative.cfRunLoopTimerInvalidate(ref.rawPtr)
+    }
+
+    public fun valid(): Boolean = CfNative.cfRunLoopTimerIsValid(ref.rawPtr)
+
+    public fun eq(other: CFRunLoopTimer): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFRunLoopTimer && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : ConcreteCFTypeClass<CFRunLoopTimer, CFRunLoopTimerRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFRunLoopTimer::class,
+                this,
+            ) { ptr -> CFRunLoopTimer(CFRunLoopTimerRef(ptr.rawAddress), owned = false) }
+        }
+
+        public override fun typeId(): CFTypeID = CfNative.cfRunLoopTimerGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFRunLoopTimerRef =
+            CFRunLoopTimerRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFRunLoopTimerRef): CFRunLoopTimer {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            return CFRunLoopTimer(reference, owned = true)
+        }
+
+        public override fun wrapUnderGetRule(reference: CFRunLoopTimerRef): CFRunLoopTimer {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFRunLoopTimer(CFRunLoopTimerRef(retained), owned = true)
+        }
+
+        public fun new(
+            fireDate: CFAbsoluteTime,
+            interval: CFTimeInterval,
+            flags: CFOptionFlags,
+            order: CFIndex,
+            callout: CFRunLoopTimerCallBack,
+            context: CFRunLoopTimerContext? = null,
+        ): CFRunLoopTimer {
+            val userInfo = context?.info?.rawAddress ?: 0L
+            val raw =
+                CfNative.cfRunLoopTimerCreate(
+                    fireDate = fireDate,
+                    interval = interval,
+                    flags = flags,
+                    order = order,
+                    userInfoPtr = userInfo,
+                    callout = { timerRaw, infoRaw ->
+                        callout.invoke(CFRunLoopTimerRef(timerRaw), MutPtr(infoRaw))
+                    },
+                )
+            return wrapUnderCreateRule(CFRunLoopTimerRef(raw))
         }
     }
 }
 
-public fun CFRunLoopRef.toVoid(): ConstPtr = this.asVoidPtr()
+public class CFRunLoopSource internal constructor(
+    private val ref: CFRunLoopSourceRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFRunLoopSourceRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
 
-public sealed class CFRunLoopRunResult(
-    public val value: Int,
-) {
-    public data object Finished : CFRunLoopRunResult(1)
-    public data object Stopped : CFRunLoopRunResult(2)
-    public data object TimedOut : CFRunLoopRunResult(3)
-    public data object HandledSource : CFRunLoopRunResult(4)
+    public val value: CFRunLoopSourceRef
+        get() = ref
 
-    public fun rustEquals(other: CFRunLoopRunResult): Boolean = this == other
-
-    public fun toByte(): Byte = value.toByte()
-
-    public fun toUByte(): UByte = value.toUByte()
-
-    public fun toShort(): Short = value.toShort()
-
-    public fun toUShort(): UShort = value.toUShort()
-
-    public fun toInt(): Int = value
-
-    public fun toUInt(): UInt = value.toUInt()
-
-    public fun toLong(): Long = value.toLong()
-
-    public fun toULong(): ULong = value.toULong()
-}
-
-public open class CFRunLoopTimer(
-    public var value: CFRunLoopTimerRef,
-) : TCFType<CFRunLoopTimer, CFRunLoopTimerRef>, ToVoid<CFRunLoopTimer>, ConcreteCFType<CFRunLoopTimer, Any>, AutoCloseable {
-    public var field0: CFRunLoopTimerRef
-        get() = value
-        set(v) {
-            value = v
-        }
-
-    override fun close() {
-        this.drop()
+    public fun drop() {
+        owner.releaseNow()
     }
 
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
+    public fun close() {
+        drop()
     }
 
-    public override fun asConcreteTypeRef(): CFRunLoopTimerRef = this.value
+    public override fun asConcreteTypeRef(): CFRunLoopSourceRef = ref
 
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
 
-    public open fun clone(): CFRunLoopTimer = CFRunLoopTimer.wrapUnderGetRule(this.value)
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
 
-    public open fun eq(other: CFRunLoopTimer): Boolean = this.asCftype().eq(other.asCftype())
+    public fun clone(): CFRunLoopSource = wrapUnderGetRule(ref)
 
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
+    public fun invalidate() {
+        CfNative.cfRunLoopSourceInvalidate(ref.rawPtr)
+    }
 
-    public open fun toVoidCFRunLoopTimer(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
+    public fun valid(): Boolean = CfNative.cfRunLoopSourceIsValid(ref.rawPtr)
 
-    public companion object {
-        public fun wrapUnderGetRule(reference: CFRunLoopTimerRef): CFRunLoopTimer {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFRunLoopTimerRef)
-            return TCFType.wrapUnderCreateRule(reference1)
+    public fun signal() {
+        CfNative.cfRunLoopSourceSignal(ref.rawPtr)
+    }
+
+    public fun eq(other: CFRunLoopSource): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFRunLoopSource && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : ConcreteCFTypeClass<CFRunLoopSource, CFRunLoopSourceRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFRunLoopSource::class,
+                this,
+            ) { ptr -> CFRunLoopSource(CFRunLoopSourceRef(ptr.rawAddress), owned = false) }
         }
 
-        public fun wrapUnderCreateRule(reference: CFRunLoopTimerRef): CFRunLoopTimer {
+        public override fun typeId(): CFTypeID = CfNative.cfRunLoopSourceGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFRunLoopSourceRef =
+            CFRunLoopSourceRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFRunLoopSourceRef): CFRunLoopSource {
             check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFRunLoopTimer(reference)
+            return CFRunLoopSource(reference, owned = true)
         }
 
-        public fun typeId(): CFTypeID = CFRunLoopTimerGetTypeID()
+        public override fun wrapUnderGetRule(reference: CFRunLoopSourceRef): CFRunLoopSource {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFRunLoopSource(CFRunLoopSourceRef(retained), owned = true)
+        }
 
-        public fun new(fireDate: CFAbsoluteTime, interval: CFTimeInterval, flags: CFOptionFlags, order: CFIndex, callout: CFRunLoopTimerCallBack, context: MutPtr): CFRunLoopTimer =
-            run {
-                val timerRef = CFRunLoopTimerCreate(kCFAllocatorDefault, fireDate, interval, flags, order, callout, context)
-                TCFType.wrapUnderCreateRule(timerRef)
-            }
+        public fun fromFileDescriptor(fd: CFFileDescriptor, order: CFIndex): CFRunLoopSource? =
+            fd.toRunLoopSource(order)
     }
 }
 
-public fun CFRunLoopTimerRef.toVoid(): ConstPtr = this.asVoidPtr()
+public class CFRunLoopObserver internal constructor(
+    private val ref: CFRunLoopObserverRef,
+    owned: Boolean = true,
+) : ConcreteCFType<CFRunLoopObserverRef> {
+    private val owner: TCFTypeOwner = TCFTypeOwner(ref.rawPtr, owned)
 
-public open class CFRunLoopSource(
-    public var value: CFRunLoopSourceRef,
-) : TCFType<CFRunLoopSource, CFRunLoopSourceRef>, ToVoid<CFRunLoopSource>, ConcreteCFType<CFRunLoopSource, Any>, AutoCloseable {
-    public var field0: CFRunLoopSourceRef
-        get() = value
-        set(v) {
-            value = v
-        }
+    public val value: CFRunLoopObserverRef
+        get() = ref
 
-    override fun close() {
-        this.drop()
+    public fun drop() {
+        owner.releaseNow()
     }
 
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
+    public fun close() {
+        drop()
     }
 
-    public override fun asConcreteTypeRef(): CFRunLoopSourceRef = this.value
+    public override fun asConcreteTypeRef(): CFRunLoopObserverRef = ref
 
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
+    public override fun asCftypeRef(): CFTypeRef = CFTypeRef(ref.rawPtr)
 
-    public open fun clone(): CFRunLoopSource = CFRunLoopSource.wrapUnderGetRule(this.value)
+    public override fun intoCftype(): CFType = transferIntoCFType(owner)
 
-    public open fun eq(other: CFRunLoopSource): Boolean = this.asCftype().eq(other.asCftype())
+    public fun clone(): CFRunLoopObserver = wrapUnderGetRule(ref)
 
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
+    public fun invalidate() {
+        CfNative.cfRunLoopObserverInvalidate(ref.rawPtr)
+    }
 
-    public open fun toVoidCFRunLoopSource(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
+    public fun valid(): Boolean = CfNative.cfRunLoopObserverIsValid(ref.rawPtr)
 
-    public companion object {
-        public fun wrapUnderGetRule(reference: CFRunLoopSourceRef): CFRunLoopSource {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFRunLoopSourceRef)
-            return TCFType.wrapUnderCreateRule(reference1)
+    public fun eq(other: CFRunLoopObserver): Boolean = CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun equals(other: Any?): Boolean =
+        other is CFRunLoopObserver && CfNative.cfEqual(ref.rawPtr, other.ref.rawPtr)
+
+    override fun hashCode(): Int = CfNative.cfHash(ref.rawPtr).toInt()
+
+    override fun toString(): String = implCftypeDescription(this)
+
+    public companion object : ConcreteCFTypeClass<CFRunLoopObserver, CFRunLoopObserverRef> {
+        init {
+            CFTypeRegistry.registerConcreteCFTypeClass(
+                CFRunLoopObserver::class,
+                this,
+            ) { ptr -> CFRunLoopObserver(CFRunLoopObserverRef(ptr.rawAddress), owned = false) }
         }
 
-        public fun wrapUnderCreateRule(reference: CFRunLoopSourceRef): CFRunLoopSource {
+        public override fun typeId(): CFTypeID = CfNative.cfRunLoopObserverGetTypeID()
+
+        public override fun refFromVoidPtr(ptr: ConstPtr): CFRunLoopObserverRef =
+            CFRunLoopObserverRef.fromVoidPtr(ptr)
+
+        public override fun wrapUnderCreateRule(reference: CFRunLoopObserverRef): CFRunLoopObserver {
             check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFRunLoopSource(reference)
+            return CFRunLoopObserver(reference, owned = true)
         }
 
-        public fun typeId(): CFTypeID = CFRunLoopSourceGetTypeID()
+        public override fun wrapUnderGetRule(reference: CFRunLoopObserverRef): CFRunLoopObserver {
+            check(!reference.isNull()) { "Attempted to create a NULL object." }
+            val retained = CfNative.cfRetain(reference.rawPtr)
+            return CFRunLoopObserver(CFRunLoopObserverRef(retained), owned = true)
+        }
 
-        public fun fromFileDescriptor(fd: CFFileDescriptor, order: CFIndex): CFRunLoopSource? = fd.toRunLoopSource(order)
+        public fun new(
+            activities: CFRunLoopActivity,
+            repeats: Boolean,
+            order: CFIndex,
+            callout: CFRunLoopObserverCallBack,
+            context: CFRunLoopObserverContext? = null,
+        ): CFRunLoopObserver {
+            val userInfo = context?.info?.rawAddress ?: 0L
+            val raw =
+                CfNative.cfRunLoopObserverCreate(
+                    activities = activities,
+                    repeats = repeats,
+                    order = order,
+                    userInfoPtr = userInfo,
+                    callout = { obsRaw, activity, infoRaw ->
+                        callout.invoke(CFRunLoopObserverRef(obsRaw), activity, MutPtr(infoRaw))
+                    },
+                )
+            return wrapUnderCreateRule(CFRunLoopObserverRef(raw))
+        }
     }
 }
-
-public fun CFRunLoopSourceRef.toVoid(): ConstPtr = this.asVoidPtr()
-
-public open class CFRunLoopObserver(
-    public var value: CFRunLoopObserverRef,
-) : TCFType<CFRunLoopObserver, CFRunLoopObserverRef>, ToVoid<CFRunLoopObserver>, ConcreteCFType<CFRunLoopObserver, Any>, AutoCloseable {
-    public var field0: CFRunLoopObserverRef
-        get() = value
-        set(v) {
-            value = v
-        }
-
-    override fun close() {
-        this.drop()
-    }
-
-    public open fun drop() {
-        CFRelease(this.asCftypeRef())
-    }
-
-    public override fun asConcreteTypeRef(): CFRunLoopObserverRef = this.value
-
-    public override fun asCftypeRef(): CFTypeRef = ((this.asConcreteTypeRef() as Any?) as CFTypeRef)
-
-    public open fun clone(): CFRunLoopObserver = CFRunLoopObserver.wrapUnderGetRule(this.value)
-
-    public open fun eq(other: CFRunLoopObserver): Boolean = this.asCftype().eq(other.asCftype())
-
-    public override fun toVoid(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public open fun toVoidCFRunLoopObserver(): ConstPtr = this.asConcreteTypeRef().asVoidPtr()
-
-    public companion object {
-        public fun wrapUnderGetRule(reference: CFRunLoopObserverRef): CFRunLoopObserver {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            val reference1 = ((CFRetain(constPtrFromRustCast(reference)) as Any?) as CFRunLoopObserverRef)
-            return TCFType.wrapUnderCreateRule(reference1)
-        }
-
-        public fun wrapUnderCreateRule(reference: CFRunLoopObserverRef): CFRunLoopObserver {
-            check(!reference.isNull()) { "Attempted to create a NULL object." }
-            return CFRunLoopObserver(reference)
-        }
-
-        public fun typeId(): CFTypeID = CFRunLoopObserverGetTypeID()
-    }
-}
-
-public fun CFRunLoopObserverRef.toVoid(): ConstPtr = this.asVoidPtr()

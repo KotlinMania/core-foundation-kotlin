@@ -1,26 +1,32 @@
-// port-lint: tests string.rs
+// port-lint: tests src/string.rs
 package io.github.kotlinmania.corefoundation.string
 
-// Immutable strings.
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-public class StringInlineTests {
-    @kotlin.test.Test
-    public fun strCmp() {
+class StringInlineTests {
+    @Test
+    fun strCmp() {
         val cfstr = CFString.new("hello")
-        check("hello" == cfstr)
-        check(cfstr == "hello")
-        check(cfstr != "wrong")
-        check("wrong" != cfstr)
+        assertTrue("hello".eq(cfstr))
+        assertTrue(cfstr.eq("hello"))
+        assertFalse(cfstr.eq("wrong"))
+        assertFalse("wrong".eq(cfstr))
         val hello = "hello"
-        check(hello == cfstr)
-        check(cfstr == hello)
+        assertTrue(hello.eq(cfstr))
+        assertTrue(cfstr.eq(hello))
+        cfstr.drop()
     }
 
-    @kotlin.test.Test
-    public fun stringAndBack() {
+    @Test
+    fun stringAndBack() {
         val original = "The quick brown fox jumped over the slow lazy dog."
         val cfstr = CFString.fromStaticString(original)
         val converted = cfstr.toString()
-        check(converted == original)
+        assertEquals(original, converted)
+        assertEquals(original.length.toLong(), cfstr.charLen())
+        cfstr.drop()
     }
 }

@@ -1,93 +1,137 @@
-// port-lint: tests array.rs
+// port-lint: tests src/array.rs
 package io.github.kotlinmania.corefoundation.array
 
-import io.github.kotlinmania.corefoundation.CFStringRef
+import io.github.kotlinmania.corefoundation.base.CFType
+import io.github.kotlinmania.corefoundation.base.downcast
 import io.github.kotlinmania.corefoundation.number.CFNumber
 import io.github.kotlinmania.corefoundation.string.CFString
-import io.github.kotlinmania.rustlang.core.clone.clone
-import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.slice.len
-import io.github.kotlinmania.rustlang.core.str.len
+import io.github.kotlinmania.corefoundation.string.CFStringRef
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
-// Heterogeneous immutable arrays.
+class ArrayInlineTests {
+    @Test
+    fun toUntypedCorrectRetainCount() {
+        val elem = CFNumber.from(4).intoCftype()
+        val array = CFArray.fromCftypes(listOf(elem))
+        elem.drop()
+        assertEquals(1L, array.retainCount())
 
-public class ArrayInlineTests {
-    @kotlin.test.Test
-    public fun toUntypedCorrectRetainCount() {
-        val array = CFArray.fromCftypes(listOf(CFNumber.from(4).asCftype()))
-        check(array.retainCount() == 1)
         val untypedArray = array.toUntyped()
-        check(array.retainCount() == 2)
-        check(untypedArray.retainCount() == 2)
-        (array).let { }
-        check(untypedArray.retainCount() == 1)
+        assertEquals(2L, array.retainCount())
+        assertEquals(2L, untypedArray.retainCount())
+
+        array.drop()
+        assertEquals(1L, untypedArray.retainCount())
+        untypedArray.drop()
     }
 
-    @kotlin.test.Test
-    public fun intoUntyped() {
-        val array = CFArray.fromCftypes(listOf(CFNumber.from(4).asCftype()))
+    @Test
+    fun intoUntyped() {
+        val elem = CFNumber.from(4).intoCftype()
+        val array = CFArray.fromCftypes(listOf(elem))
+        elem.drop()
         val array2 = array.toUntyped()
-        check(array.retainCount() == 2)
+        assertEquals(2L, array.retainCount())
+
         val untypedArray = array.intoUntyped()
-        check(untypedArray.retainCount() == 2)
-        (array2).let { }
-        check(untypedArray.retainCount() == 1)
+        assertEquals(2L, untypedArray.retainCount())
+
+        array2.drop()
+        assertEquals(1L, untypedArray.retainCount())
+        untypedArray.drop()
     }
 
-    @kotlin.test.Test
-    public fun borrow() {
+    @Test
+    fun borrow() {
         val string = CFString.fromStaticString("alongerstring")
-        check(string.retainCount() == 1)
-        val x: Any?
-        run {
-            val arr: CFArray<CFString> = CFArray.fromCftypes(listOf(string))
-            run {
-                val p = arr.get(0)!!
-                check(p.retainCount() == 1)
-            }
-            run {
-                x = arr.get(0)!!.clone()
-                check(x.retainCount() == 2)
-                check(x.toString() == "alongerstring")
-            }
-        }
-        check(x.retainCount() == 1)
+        assertEquals(1L, string.retainCount())
+        val arr: CFArray<CFString> = CFArray.fromCftypes(listOf(string))
+        string.drop()
+
+        val p = arr.get(0)!!
+        assertEquals(1L, p.value.retainCount())
+
+        val x = arr.get(0)!!.value.clone()
+        assertEquals(2L, x.retainCount())
+        assertEquals("alongerstring", x.toString())
+
+        arr.drop()
+        assertEquals(1L, x.retainCount())
+        x.drop()
     }
 
-    @kotlin.test.Test
-    public fun iterUntypedArray() {
+    @Test
+    fun iterUntypedArray() {
         val cfString = CFString.fromStaticString("alongerstring")
-        val array: CFArray = CFArray.fromCftypes(listOf(cfString.clone())).intoUntyped()
-        val cfStrings = array.iter().map({ ptr -> CFString.wrapUnderGetRule(CFStringRef.fromVoidPtr(ptr)) }).collect<Vec>()
-        val strings = cfStrings.iter().map({ s -> s.toString() }).collect<Vec>()
-        check(cfString.retainCount() == 3)
-        check(strings == listOf("alongerstring"))
+        val cloned = cfString.clone()
+        val array = CFArray.fromCftypes(listOf(cloned)).intoUntyped()
+        cloned.drop()
+
+        val cfStrings =
+            array
+                .iter()
+                .asSequence()
+                .map { ptr ->
+                    CFString.wrapUnderGetRule(CFStringRef.fromVoidPtr(ptr.value))
+                }.toList()
+        val strings = cfStrings.map { it.toString() }
+        assertEquals(3L, cfString.retainCount())
+        assertEquals(listOf("alongerstring"), strings)
+
+        cfStrings.forEach { it.drop() }
+        array.drop()
+        cfString.drop()
     }
 
-    @kotlin.test.Test
-    public fun shouldBoxAndUnbox() {
+    @Test
+    fun shouldBoxAndUnbox() {
         val n0 = CFNumber.from(0)
         val n1 = CFNumber.from(1)
         val n2 = CFNumber.from(2)
         val n3 = CFNumber.from(3)
         val n4 = CFNumber.from(4)
         val n5 = CFNumber.from(5)
-        val arr = CFArray.fromCftypes(listOf(n0.asCftype(), n1.asCftype(), n2.asCftype(), n3.asCftype(), n4.asCftype(), n5.asCftype()))
-        check(arr.getAllValues() == listOf(n0.asCftypeRef(), n1.asCftypeRef(), n2.asCftypeRef(), n3.asCftypeRef(), n4.asCftypeRef(), n5.asCftypeRef()))
-        var sum = 0
+
+        val items = listOf(n0.asCftype(), n1.asCftype(), n2.asCftype(), n3.asCftype(), n4.asCftype(), n5.asCftype())
+        val arr: CFArray<CFType> = CFArray.fromCftypes(items)
+        items.forEach { it.drop() }
+
+        assertEquals(
+            listOf(
+                n0.asCftypeRef().asVoidPtr(),
+                n1.asCftypeRef().asVoidPtr(),
+                n2.asCftypeRef().asVoidPtr(),
+                n3.asCftypeRef().asVoidPtr(),
+                n4.asCftypeRef().asVoidPtr(),
+                n5.asCftypeRef().asVoidPtr(),
+            ),
+            arr.getAllValues(),
+        )
+
+        var sum = 0L
         val iter = arr.iter()
-        check(iter.len() == 6)
-        check(iter.next() != null)
-        check(iter.len() == 5)
-        for (elem in iter) {
-            val number: CFNumber = elem.downcast<CFNumber>().unwrap()
-            sum += number.toI64().unwrap()
+        assertEquals(6, iter.len())
+        assertNotNull(iter.nextOrNull())
+        assertEquals(5, iter.len())
+
+        while (iter.hasNext()) {
+            val elem = iter.next()
+            val number = elem.value.downcast<CFNumber>()!!
+            sum += number.toI64()!!
+            number.drop()
         }
-        check(sum == 15)
-        for (elem1 in arr.iter()) {
-            val number1: CFNumber = elem1.downcast<CFNumber>().unwrap()
-            sum += number1.toI64().unwrap()
+        assertEquals(15L, sum)
+
+        for (elem in arr.iter()) {
+            val number = elem.value.downcast<CFNumber>()!!
+            sum += number.toI64()!!
+            number.drop()
         }
-        check(sum == 30)
+        assertEquals(30L, sum)
+
+        arr.drop()
+        listOf(n0, n1, n2, n3, n4, n5).forEach { it.drop() }
     }
 }
