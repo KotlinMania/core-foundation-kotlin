@@ -2,11 +2,11 @@
   "type": "maintenance",
   "name": "core-foundation-kotlin",
   "source": {
-    "path": "tmp/core-foundation/core-foundation/src",
+    "path": "tmp/core-foundation/src",
     "lang": "rust"
   },
   "target": {
-    "path": "src/commonMain/kotlin/io/github/kotlinmania/corefoundation",
+    "path": "src/common/commonMain/kotlin/io/github/kotlinmania/corefoundation",
     "lang": "kotlin"
   },
   "checks": {
