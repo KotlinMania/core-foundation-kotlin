@@ -22,7 +22,7 @@ public typealias CFHashCode = ULong
 public typealias BooleanFlag = UByte
 
 public enum class CFComparisonResult(
-    public val rawValue: CFIndex,
+    public val code: CFIndex,
 ) {
     LessThan(-1L),
     EqualTo(0L),
